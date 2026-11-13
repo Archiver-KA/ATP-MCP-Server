@@ -68,7 +68,7 @@ A token bucket per verified caller, keyed by a hash of `(issuer, subject, client
 | `atp_simulate_authorized_action` | 3 |
 | `atp_request_authorized_execution` | 5 |
 
-A refusal is HTTP 429 (`Retry-After: 60`) at the transport or a `RATE_LIMITED / RATE_LIMIT_EXCEEDED` tool result (retry-safe) with zero downstream calls. Because a cost above the bucket capacity is always refused, a value below 3 disables preflight and a value below 5 disables execution calls (derived from the limiter code, not separately tested).
+A refusal is HTTP 429 (`Retry-After: 60`) at the transport or a `RATE_LIMITED / RATE_LIMIT_EXCEEDED` tool result (retry-safe) with zero downstream calls. A cost above the bucket capacity is always refused, which is why `ATP_MCP_RATE_LIMIT_PER_MINUTE` has a minimum of 5.
 
 Limits of the limiter, stated plainly: it is **per process**; buckets reset on restart; with more than 50 000 live keys the least-recently-used key is evicted and restarts full; replicas do not share it. It is a bounded-work guard, not an authority and not an idempotency mechanism. Enforce quotas at the proxy as well.
 

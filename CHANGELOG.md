@@ -9,7 +9,7 @@ Not released, not deployed. The package is `private`.
 ### Added
 
 - **Server** (`IMPLEMENTED_TESTED`, local): remote MCP `2026-07-28` server on the official TypeScript SDK v2 (`@modelcontextprotocol/server` 2.4.0, `@modelcontextprotocol/node` 2.1.2), Streamable HTTP in JSON response mode, legacy handshake rejected, stateless (a fresh MCP server per request). Web-standard app (`src/app.ts`) with a Node entry (`src/main.ts`), graceful shutdown, `/healthz`.
-- **Configuration** (`src/config.ts`, `.env.example`): 18 `ATP_MCP_*` variables, fail-closed validation that never echoes values, redacted startup summary, gates default OFF.
+- **Configuration** (`src/config.ts`, `.env.example`): 19 `ATP_MCP_*` variables, fail-closed validation that never echoes values, redacted startup summary, gates default OFF.
 - **HTTP guards** (`src/transport/http.ts`, `src/app.ts`): Host and Origin allow-lists, exact CORS, bounded body counting, content-type check, hardening headers, correlation id, bearer stripped before the SDK.
 - **OAuth resource server** (`src/auth/`): RFC 9068 JWT validation (issuer, audience = resource URL, fixed JWKS, asymmetric algorithms only, lifetime and clock bounds), RFC 6750 bearer extraction and challenges, RFC 9728 protected-resource metadata, server-side client registry that selects the application, caller hand-off to the SDK without the raw token.
 - **Policy** (`src/policy/`): fixed tool-policy table (scope, risk class, backend need, rate cost), exact-scope matching, operator gates for preflight and execution, deployment-locator check before any chain call.

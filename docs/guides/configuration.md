@@ -28,18 +28,18 @@ Source of truth: [`src/config.ts`](../../src/config.ts) (`loadConfig`), with pla
 | `ATP_MCP_ALLOWED_ORIGINS` | no | none (no CORS) | Comma list of exact origins `scheme://host[:port]`; https, or http for loopback; no path, wildcard or trailing characters | Browser origins allowed to call the endpoint. A request with another `Origin` is rejected; none present means a non-browser client. |
 | `ATP_MCP_MAX_BODY_BYTES` | no | `65536` | Integer 1024-1048576 (hard cap) | Maximum request body, counted while reading. |
 | `ATP_MCP_RPC_URL` | **yes** | none | https URL (no http, not even loopback); no userinfo or fragment | Chain JSON-RPC endpoint for the read-only reader. **Secret** if the provider key is in the path. |
-| `ATP_MCP_SINERA_BACKEND_URL` | pair | unset | https URL, no userinfo, query or fragment; must be an origin without a path (the adapter refuses a path at startup) | Origin of the Sinera backend that implements the [adapter API](application-adapter-api.md). Unset: Sinera tools answer `BLOCKED_INTEGRATION`. |
+| `ATP_MCP_SINERA_BACKEND_URL` | pair | unset | https URL, no userinfo, query or fragment; must be an origin without a path (rejected at startup by name) | Origin of the Sinera backend that implements the [adapter API](application-adapter-api.md). Unset: Sinera tools answer `BLOCKED_INTEGRATION`. |
 | `ATP_MCP_SINERA_BACKEND_TOKEN` | pair | unset | 32-4096 printable non-space characters; required iff the URL is set | Per-application service credential sent as `Authorization: Bearer` to that backend only. **Secret.** |
 | `ATP_MCP_DASHBOARD_BACKEND_URL` | pair | unset | as above | Same for Dashboard. No Dashboard backend implements the contract today. |
 | `ATP_MCP_DASHBOARD_BACKEND_TOKEN` | pair | unset | as above | **Secret.** |
 | `ATP_MCP_PREFLIGHT_ENABLED_APPS` | no | empty (OFF) | Comma list of `sinera`, `dashboard`; an application listed without a configured backend is a startup error | Applications for which `atp_simulate_authorized_action` may run. |
 | `ATP_MCP_EXECUTION_ENABLED_APPS` | no | empty (OFF) | same | Applications for which `atp_request_authorized_execution` may run. Independent of the preflight gate. |
-| `ATP_MCP_RATE_LIMIT_PER_MINUTE` | no | `60` | Integer 1-100000 | Token-bucket capacity and refill per minute for each verified caller (issuer, subject, client). In process; per replica. See [Operations](operations.md#rate-limiting). |
+| `ATP_MCP_RATE_LIMIT_PER_MINUTE` | no | `60` | Integer 5-100000 (the lower bound keeps the most expensive tool, cost 5, possible) | Token-bucket capacity and refill per minute for each verified caller (issuer, subject, client). In process; per replica. See [Operations](operations.md#rate-limiting). |
 | `ATP_MCP_HOST` | no | `127.0.0.1` | IPv4 literal, `::`, `::1` or `localhost` | Listen address. The container image sets `0.0.0.0`. |
 | `ATP_MCP_PORT` | no | `8080` | Integer 1-65535 | Listen port. |
 | `ATP_MCP_LOG_SUBJECT_SALT` | **yes** | none | At least 16 characters | Salt used to pseudonymise token subjects in audit lines. **Secret.** Changing it changes every pseudonym. |
 
-18 variables in total.
+19 variables in total.
 
 ## Secrets
 
