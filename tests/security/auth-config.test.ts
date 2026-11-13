@@ -99,7 +99,7 @@ describe("loadConfig", () => {
   it("describeConfig never contains secrets or the RPC path", () => {
     const config = loadConfig({
       ...baseEnv(),
-      ATP_MCP_SINERA_BACKEND_URL: "https://backend.test.invalid/api",
+      ATP_MCP_SINERA_BACKEND_URL: "https://backend.test.invalid",
       ATP_MCP_SINERA_BACKEND_TOKEN: SECRET_TOKEN,
       ATP_MCP_EXECUTION_ENABLED_APPS: "sinera",
     });

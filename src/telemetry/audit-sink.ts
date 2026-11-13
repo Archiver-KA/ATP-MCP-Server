@@ -8,7 +8,7 @@
 import { createHash } from "node:crypto";
 import { ERROR_CATEGORIES, REASON_CODE_PATTERN } from "../core/errors.ts";
 import type { AuditEvent, AuditSink } from "../core/ports.ts";
-import { JOB_REF_PATTERN } from "../adapters/app/patterns.ts";
+import { CORRELATION_ID_PATTERN, JOB_REF_PATTERN } from "../core/references.ts";
 import { redact } from "./redact.ts";
 
 export interface JsonAuditSinkOptions {
@@ -29,7 +29,7 @@ const DETAIL_MAX = 512;
  * they are dropped (not redacted — redaction would mangle UUID correlation ids).
  */
 const IDENTIFIER_FIELDS: ReadonlyArray<readonly [string, RegExp]> = [
-  ["correlationId", /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/],
+  ["correlationId", CORRELATION_ID_PATTERN],
   ["tool", /^[a-z][a-z0-9_.-]{0,63}$/],
   ["application", /^[a-z][a-z0-9_-]{0,31}$/],
   ["clientId", /^[\x21-\x7e]{1,256}$/],

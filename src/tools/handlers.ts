@@ -13,7 +13,7 @@ import { assertEvidencePinned, defineTool, parseDownstream } from "./pipeline.ts
 import type { HandlerContext, ToolImplementation } from "./pipeline.ts";
 import {
   HEX32_PATTERN,
-  REF_PATTERN,
+  SESSION_REF_PATTERN,
   TOOL_SCHEMAS,
   chainReadbackSchema,
   jobObservationSchema,
@@ -25,7 +25,7 @@ const backendMismatch = () => new AtpError("DEPENDENCY_UNAVAILABLE", "BACKEND_RE
 const chainMismatch = () => new AtpError("DEPENDENCY_UNAVAILABLE", "CHAIN_RESPONSE_MISMATCH");
 
 const sessionBindingSchema = z.strictObject({
-  sessionRef: z.string().regex(REF_PATTERN),
+  sessionRef: z.string().regex(SESSION_REF_PATTERN),
   chainId: z.int().min(1).max(Number.MAX_SAFE_INTEGER),
   sessionId: z.string().regex(HEX32_PATTERN),
 });
@@ -98,7 +98,7 @@ export const TOOL_IMPLEMENTATIONS = {
   atp_get_delegation_session: defineTool({
     ...TOOL_SCHEMAS.atp_get_delegation_session,
     run: async (args, ctx) => {
-      const rawBinding = await ctx.backend().resolveSession(ctx.assertion, args.sessionRef, ctx.signal);
+      const rawBinding = await ctx.backend().resolveSession(ctx.assertion, args.sessionRef, ctx.backendOptions);
       const binding = parseDownstream(sessionBindingSchema, rawBinding, backendInvalid());
       if (binding.sessionRef !== args.sessionRef) throw backendMismatch();
       assertSessionChainPinned(binding.chainId, ctx.deps.chain.deployment);
@@ -110,7 +110,7 @@ export const TOOL_IMPLEMENTATIONS = {
   atp_get_execution_attempt: defineTool({
     ...TOOL_SCHEMAS.atp_get_execution_attempt,
     run: async (args, ctx) => {
-      const job = validJob(await ctx.backend().getExecutionAttempt(ctx.assertion, args.jobRef, ctx.signal), args.jobRef);
+      const job = validJob(await ctx.backend().getExecutionAttempt(ctx.assertion, args.jobRef, ctx.backendOptions), args.jobRef);
       return { status: "OBSERVED" as const, source: "APPLICATION_LEDGER" as const, job };
     },
   }),
@@ -118,7 +118,7 @@ export const TOOL_IMPLEMENTATIONS = {
   atp_simulate_authorized_action: defineTool({
     ...TOOL_SCHEMAS.atp_simulate_authorized_action,
     run: async (args, ctx) => {
-      const raw = await ctx.backend().simulateAuthorizedAction(ctx.assertion, args.jobRef, ctx.signal);
+      const raw = await ctx.backend().simulateAuthorizedAction(ctx.assertion, args.jobRef, ctx.backendOptions);
       const preflight = parseDownstream(preflightObservationSchema, raw, backendInvalid());
       if (preflight.jobRef !== args.jobRef) throw backendMismatch();
       return {
@@ -144,7 +144,7 @@ export const TOOL_IMPLEMENTATIONS = {
         raw = await backend.requestAuthorizedExecution(
           ctx.assertion,
           { jobRef: args.jobRef, requestId: args.requestId },
-          ctx.signal,
+          ctx.backendOptions,
         );
       } catch (thrown) {
         throw mapExecuteFailure(thrown);
@@ -164,7 +164,7 @@ export const TOOL_IMPLEMENTATIONS = {
   atp_get_execution_result: defineTool({
     ...TOOL_SCHEMAS.atp_get_execution_result,
     run: async (args, ctx) => {
-      const job = validJob(await ctx.backend().getExecutionResult(ctx.assertion, args.jobRef, ctx.signal), args.jobRef);
+      const job = validJob(await ctx.backend().getExecutionResult(ctx.assertion, args.jobRef, ctx.backendOptions), args.jobRef);
       return {
         status: "OBSERVED" as const,
         source: "APPLICATION_LEDGER" as const,

@@ -12,6 +12,7 @@ import { createMcpHandler, isJsonContentType, type McpServer } from "@modelconte
 import { AtpError, isAtpError } from "./core/errors.ts";
 import { SCOPES, type AuthenticatedCaller } from "./core/types.ts";
 import type { AuditEvent } from "./core/ports.ts";
+import { TRANSPORT_REQUEST_COST, rateLimitKey } from "./core/rate-limit.ts";
 import type { HttpConfig } from "./config.ts";
 import { createAtpMcpServer, type ToolDeps, type ToolRequest } from "./tools/index.ts";
 import {
@@ -102,6 +103,15 @@ export function createAtpMcpApp(deps: AppDeps): AtpMcpApp {
     }
   }
 
+  /** A limiter that throws denies (fail closed), like one that returns false. */
+  function consumeRateLimit(key: string, cost: number): boolean {
+    try {
+      return deps.rateLimiter.tryConsume(key, cost) === true;
+    } catch {
+      return false;
+    }
+  }
+
   function route(pathname: string): Route | undefined {
     if (pathname === config.resource.path) return { kind: "mcp", allow: ["POST", "OPTIONS"] };
     if (metadataPaths.has(pathname)) return { kind: "metadata", allow: ["GET", "HEAD", "OPTIONS"] };
@@ -180,9 +190,9 @@ export function createAtpMcpApp(deps: AppDeps): AtpMcpApp {
     if (!auth.ok) return auth.response;
     const { caller } = auth;
 
-    // JSON key: issuer/subject may contain any delimiter character.
-    const limiterKey = JSON.stringify([caller.issuer, caller.subject, caller.clientId]);
-    if (!deps.rateLimiter.tryConsume(limiterKey, 1)) {
+    // Flat charge for every authenticated MCP request; the tool pipeline adds
+    // only a tool's ADDITIONAL cost under the same key (src/core/rate-limit.ts).
+    if (!consumeRateLimit(rateLimitKey(caller), TRANSPORT_REQUEST_COST)) {
       emit({
         event: "http_rejected",
         correlationId,

@@ -30,6 +30,14 @@ const BAD_REFS: readonly unknown[] = [
   "job#1",
   "j".repeat(129),
   "https://evil.invalid/job",
+  // Stricter core grammar (src/core/references.ts): leading alphanumeric, dot-separated non-empty segments.
+  "..",
+  ".job",
+  "job.",
+  "job..1",
+  "-job",
+  "_job",
+  ":job",
   123,
   null,
   true,
@@ -71,7 +79,7 @@ function badCases(): { tool: string; args: Record<string, unknown>; label: strin
   }
 
   const exec = VALID_ARGS["atp_request_authorized_execution"] ?? {};
-  for (const requestId of ["short", "", "r".repeat(129), "req id with space", "req/1234567", 12345678, null]) {
+  for (const requestId of ["short", "", "r".repeat(129), "req id with space", "req/1234567", "-req-12345", "req..12345", ".req12345", 12345678, null]) {
     cases.push({
       tool: "atp_request_authorized_execution",
       args: { ...exec, requestId },

@@ -3,6 +3,7 @@ import { AtpError } from "../../src/core/errors.ts";
 import { SCOPES } from "../../src/core/types.ts";
 import type { JobObservation } from "../../src/core/types.ts";
 import { TOOL_NAMES, TOOL_POLICIES } from "../../src/policy/index.ts";
+import { TRANSPORT_REQUEST_COST, rateLimitKey } from "../../src/core/rate-limit.ts";
 import { createAtpMcpServer } from "../../src/tools/index.ts";
 import {
   ATOM_ID,
@@ -64,13 +65,27 @@ function withExtra<T extends object>(value: T, key: string, extra: unknown): T {
   return Object.assign(Object.create(null), value, { [key]: extra });
 }
 
+describe("backend call options", () => {
+  it("every backend call receives the tool call's correlation id and an AbortSignal", async () => {
+    const h = openHarness();
+    for (const tool of TOOL_NAMES) await call(h, tool);
+    expect(h.sinera.calls.map((c) => c.method).sort()).toEqual(
+      ["getExecutionAttempt", "getExecutionResult", "requestAuthorizedExecution", "resolveSession", "simulateAuthorizedAction"],
+    );
+    for (const c of h.sinera.calls) {
+      expect(c.options?.correlationId).toBe(CORRELATION_ID);
+      expect(c.options?.signal).toBeInstanceOf(AbortSignal);
+    }
+  });
+});
+
 describe("result rendering", () => {
   it("text content is exactly the compact JSON of structuredContent, for success and error", async () => {
     const h = openHarness();
     const ok = await call(h, "atp_get_atom");
     expect(ok.content).toEqual([{ type: "text", text: JSON.stringify(ok.structuredContent) }]);
     h.limiter.allow = false;
-    const err = await call(h, "atp_get_atom");
+    const err = await call(h, "atp_simulate_authorized_action");
     expect(err.content).toEqual([{ type: "text", text: JSON.stringify(err.structuredContent) }]);
     expect(Object.keys(structured(err)).sort()).toEqual(["error", "status"]);
     expect(Object.keys(errorOf(err)).sort()).toEqual(["category", "correlationId", "reasonCode", "retrySafe"]);
@@ -233,8 +248,10 @@ describe("atp_request_authorized_execution", () => {
         method: "requestAuthorizedExecution",
         caller: { issuer: "https://issuer.invalid/", subject: "subject-sinera", clientId: "client-sinera" },
         args: { jobRef: JOB_REF, requestId: REQUEST_ID },
+        options: { signal: expect.any(AbortSignal), correlationId: CORRELATION_ID },
       },
     ]);
+    expect(Object.keys(h.sinera.calls[0]?.options ?? {}).sort()).toEqual(["correlationId", "signal"]);
   });
 
   it("backend FORBIDDEN passes through unchanged with no detail leakage", async () => {
@@ -541,9 +558,17 @@ describe("poisoned data (MCP-04)", () => {
   });
 });
 
-describe("rate limiting", () => {
-  it("limiter refusal → RATE_LIMITED (retry-safe) with zero downstream calls and no gate read, for every tool", async () => {
-    for (const tool of TOOL_NAMES) {
+describe("rate limiting (pipeline charges only the ADDITIONAL cost; transport charged 1)", () => {
+  const extraCostTools = TOOL_NAMES.filter((t) => TOOL_POLICIES[t].rateCost > TRANSPORT_REQUEST_COST);
+  const flatCostTools = TOOL_NAMES.filter((t) => TOOL_POLICIES[t].rateCost === TRANSPORT_REQUEST_COST);
+
+  it("the catalog has both kinds of tools (guards the tests below against a vacuous pass)", () => {
+    expect(extraCostTools.length).toBeGreaterThan(0);
+    expect(flatCostTools.length).toBeGreaterThan(0);
+  });
+
+  it("limiter refusal of the additional cost → RATE_LIMITED (retry-safe), zero downstream calls, no gate read", async () => {
+    for (const tool of extraCostTools) {
       const h = openHarness();
       h.limiter.allow = false;
       h.gates.reads = 0;
@@ -551,24 +576,37 @@ describe("rate limiting", () => {
       expect(errorOf(result)).toMatchObject({ category: "RATE_LIMITED", reasonCode: "RATE_LIMIT_EXCEEDED", retrySafe: true });
       expect(h.downstreamCalls()).toBe(0);
       expect(h.gates.reads).toBe(0);
-      expect(h.limiter.calls).toHaveLength(1);
-      expect(h.limiter.calls[0]?.cost).toBe(TOOL_POLICIES[tool].rateCost);
+      expect(h.limiter.calls).toEqual([
+        { key: rateLimitKey(caller("sinera")), cost: TOOL_POLICIES[tool].rateCost - TRANSPORT_REQUEST_COST },
+      ]);
     }
   });
 
-  it("the limiter key is derived from the verified caller, not from arguments", async () => {
+  it("a flat-cost tool does not consult the limiter again (the transport already charged it)", async () => {
+    for (const tool of flatCostTools) {
+      const h = openHarness();
+      h.limiter.allow = false;
+      const result = await call(h, tool);
+      expect(result.isError).not.toBe(true);
+      expect(h.limiter.calls).toHaveLength(0);
+    }
+  });
+
+  it("the limiter key is the shared core key of the verified caller, not derived from arguments", async () => {
     const h = openHarness();
-    await callOnce(h.deps, toolRequest(caller("sinera")), "atp_get_execution_attempt", { jobRef: "job-a-000001" });
-    await callOnce(h.deps, toolRequest(caller("sinera")), "atp_get_execution_attempt", { jobRef: "job-b-000002" });
-    await callOnce(h.deps, toolRequest(caller("dashboard", [SCOPES.read])), "atp_get_execution_attempt", { jobRef: "job-a-000001" });
+    await callOnce(h.deps, toolRequest(caller("sinera")), "atp_simulate_authorized_action", { jobRef: "job-a-000001" });
+    await callOnce(h.deps, toolRequest(caller("sinera")), "atp_simulate_authorized_action", { jobRef: "job-b-000002" });
+    await callOnce(h.deps, toolRequest(caller("dashboard")), "atp_simulate_authorized_action", { jobRef: "job-a-000001" });
     const keys = h.limiter.calls.map((c) => c.key);
+    expect(keys).toHaveLength(3);
     expect(keys[0]).toBe(keys[1]);
+    expect(keys[0]).toBe(rateLimitKey(caller("sinera")));
     expect(keys[2]).not.toBe(keys[0]);
     for (const key of keys) expect(key).not.toContain("job-");
   });
 
   it("a throwing limiter fails closed", async () => {
-    const h = createHarness();
+    const h = openHarness();
     const deps = {
       ...h.deps,
       rateLimiter: {
@@ -577,7 +615,7 @@ describe("rate limiting", () => {
         },
       },
     };
-    const result = await callOnce(deps, toolRequest(caller("sinera")), "atp_get_atom", VALID_ARGS["atp_get_atom"] ?? {});
+    const result = await callOnce(deps, toolRequest(caller("sinera")), "atp_request_authorized_execution", VALID_ARGS["atp_request_authorized_execution"] ?? {});
     expect(errorOf(result)).toMatchObject({ category: "RATE_LIMITED" });
     expect(h.downstreamCalls()).toBe(0);
   });

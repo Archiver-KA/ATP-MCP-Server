@@ -80,7 +80,7 @@ describe("jobs/execute ambiguity matrix", () => {
       setTimeout(() => controller.abort(), 5);
       return hangUntilAborted(req);
     });
-    expectUnknownOutcome(await captureError(backend.requestAuthorizedExecution(CALLER, execute, controller.signal)));
+    expectUnknownOutcome(await captureError(backend.requestAuthorizedExecution(CALLER, execute, { signal: controller.signal })));
     expect(fake.requests).toHaveLength(1);
   });
 

@@ -11,8 +11,9 @@
  */
 import type * as z from "zod";
 import { AtpError, isAtpError } from "../core/errors.ts";
-import type { ApplicationBackend, ApplicationBackends, AuditEvent, DeploymentPin } from "../core/ports.ts";
+import type { ApplicationBackend, ApplicationBackends, AuditEvent, BackendCallOptions, DeploymentPin } from "../core/ports.ts";
 import type { Application, CallerAssertion, ChainEvidence } from "../core/types.ts";
+import { additionalToolCost, rateLimitKey } from "../core/rate-limit.ts";
 import { authorizeToolCall } from "../policy/tool-policy.ts";
 import type { ToolName, ToolPolicy } from "../policy/tool-policy.ts";
 import type { ToolDeps, ToolRequest } from "./deps.ts";
@@ -24,6 +25,8 @@ export interface HandlerContext {
   readonly deps: ToolDeps;
   readonly assertion: CallerAssertion;
   readonly signal: AbortSignal;
+  /** Passed to every backend call: the combined signal plus this call's server correlation id. */
+  readonly backendOptions: BackendCallOptions;
   /** Throws BLOCKED_INTEGRATION unless the tool's policy selected a backend. */
   backend(): ApplicationBackend;
   /** Record allow-listed audit facts (chain id, evidence block number). */
@@ -92,8 +95,11 @@ export async function runTool(input: RunToolInput): Promise<ToolCallOutcome> {
     const jobRef = parsedArgs.data["jobRef"];
     if (typeof jobRef === "string") auditFacts.jobRef = jobRef;
 
-    // 1. Rate limit (bounded work; not an authority).
-    if (!consume(deps, rateLimitKey(caller.application, caller.issuer, caller.subject), policy.rateCost)) {
+    // 1. Rate limit (bounded work; not an authority). The transport already
+    //    charged TRANSPORT_REQUEST_COST under the same key for this request;
+    //    only the tool's additional cost is charged here (src/core/rate-limit.ts).
+    const extraCost = additionalToolCost(policy.rateCost);
+    if (extraCost !== 0 && !consume(deps, rateLimitKey(caller), extraCost)) {
       throw new AtpError("RATE_LIMITED", "RATE_LIMIT_EXCEEDED", { retrySafe: true });
     }
 
@@ -118,6 +124,7 @@ export async function runTool(input: RunToolInput): Promise<ToolCallOutcome> {
       deps,
       assertion,
       signal,
+      backendOptions: Object.freeze({ signal, correlationId: request.correlationId }),
       backend: () => {
         if (backend === undefined) throw new AtpError("BLOCKED_INTEGRATION", "BACKEND_NOT_SELECTED");
         return backend;
@@ -213,10 +220,6 @@ export function assertEvidencePinned(evidence: ChainEvidence, pin: DeploymentPin
   if (evidence.chainId !== pin.chainId || evidence.deploymentId !== pin.deploymentId) {
     throw new AtpError("UNSUPPORTED_DEPLOYMENT", "EVIDENCE_DEPLOYMENT_MISMATCH");
   }
-}
-
-function rateLimitKey(application: string, issuer: string, subject: string): string {
-  return JSON.stringify(["tool", application, issuer, subject]);
 }
 
 function consume(deps: ToolDeps, key: string, cost: number): boolean {

@@ -56,8 +56,9 @@ describe("modern era (2026-07-28 via createMcpHandler)", () => {
   it("isError results keep their ERROR structuredContent although it does not match the success outputSchema", async () => {
     const h = createHarness();
     h.limiter.allow = false;
+    h.gates.preflight = { sinera: true, dashboard: true };
     const { client, close } = await connectModern(h.deps, toolRequest(caller("sinera")));
-    const result = await client.callTool({ name: "atp_get_atom", arguments: VALID_ARGS["atp_get_atom"] ?? {} });
+    const result = await client.callTool({ name: "atp_simulate_authorized_action", arguments: VALID_ARGS["atp_simulate_authorized_action"] ?? {} });
     await close();
     expect(errorOf(result)).toMatchObject({ category: "RATE_LIMITED", retrySafe: true });
     expect(structured(result)["status"]).toBe("ERROR");

@@ -7,51 +7,95 @@
  * fetch-native entry (e.g. a Worker) could wrap `createAtpMcpApp` instead of
  * this file; that hosting option is not configured here.
  */
-import { createServer, type IncomingMessage, type Server } from "node:http";
+import { createServer, type IncomingMessage, type RequestListener, type Server } from "node:http";
 import { pathToFileURL } from "node:url";
 import { toNodeHandler, type NodeIncomingMessageLike } from "@modelcontextprotocol/node";
+import type { JWTVerifyGetKey } from "jose";
+import type { Transport } from "viem";
 import { APPLICATIONS, type Application } from "./core/types.ts";
 import type { ApplicationBackend, ApplicationBackends } from "./core/ports.ts";
 import { describeConfig, loadConfig, type AppConfig } from "./config.ts";
 import { createAtpMcpApp, type AtpMcpApp } from "./app.ts";
 import { createJwtTokenVerifier } from "./auth/index.ts";
-import { createViemChainReader } from "./adapters/chain/index.ts";
+import { createViemChainReader, type ChainDeployment } from "./adapters/chain/index.ts";
 import { createBlockedBackend, createHttpApplicationBackend } from "./adapters/app/index.ts";
 import { createJsonAuditSink } from "./telemetry/index.ts";
 import { createStaticFeatureGates, createTokenBucketRateLimiter } from "./runtime/index.ts";
-
-/** Keep in step with package.json; reported only in MCP serverInfo, never on /healthz. */
-export const SERVER_VERSION = "0.1.0";
-const SERVER_NAME = "atp-mcp-server";
+import { SERVER_INFO } from "./version.ts";
 
 /** Upper bound of distinct rate-limit keys held in memory (bounded state under key-spray). */
 const RATE_LIMIT_MAX_KEYS = 50_000;
 
-export function buildBackends(config: AppConfig): ApplicationBackends {
+/**
+ * Test-only seams for the composition below. Production (`main()`) passes none
+ * of them; each replaces exactly one network-facing collaborator and nothing
+ * else (no policy, gate, limiter or schema is replaceable here).
+ */
+export interface CompositionOverrides {
+  /** Audit line writer (default: stdout). */
+  readonly write?: (line: string) => void;
+  /** fetch used by every HTTP application backend (default: globalThis.fetch). */
+  readonly backendFetch?: typeof globalThis.fetch;
+  /** Whole-exchange deadline of every HTTP application backend (default: the adapter's 10 s). */
+  readonly backendTimeoutMs?: number;
+  /** viem transport replacing the configured RPC URL. */
+  readonly chainTransport?: Transport;
+  /** Deployment pin for the chain reader (default: the reviewed PINNED_DEPLOYMENT). */
+  readonly chainDeployment?: ChainDeployment;
+  /** Clock of the chain reader's finalized-block freshness check. */
+  readonly chainNow?: () => number;
+  /** Key resolver replacing the configured remote JWKS URL. */
+  readonly jwks?: JWTVerifyGetKey;
+  /** Clock of the token verifier. */
+  readonly authNow?: () => Date;
+}
+
+/**
+ * An HTTP backend is constructed only when BOTH its origin and its service
+ * credential are configured (src/config.ts refuses one without the other and
+ * refuses gates for an application without a backend); otherwise the
+ * application gets a backend that answers BLOCKED_INTEGRATION.
+ */
+export function buildBackends(
+  config: AppConfig,
+  overrides: Pick<CompositionOverrides, "backendFetch" | "backendTimeoutMs"> = {},
+): ApplicationBackends {
   const build = (application: Application): ApplicationBackend => {
     const entry = config.backends[application];
-    // No reviewed backend configured -> a backend that answers BLOCKED_INTEGRATION.
-    return entry === null
-      ? createBlockedBackend(application)
-      : createHttpApplicationBackend({ application, baseUrl: entry.baseUrl.href, serviceToken: entry.serviceToken });
+    if (entry === null || entry.serviceToken.length === 0) return createBlockedBackend(application);
+    return createHttpApplicationBackend({
+      application,
+      baseUrl: entry.baseUrl.href,
+      serviceToken: entry.serviceToken,
+      ...(overrides.backendFetch === undefined ? {} : { fetch: overrides.backendFetch }),
+      ...(overrides.backendTimeoutMs === undefined ? {} : { timeoutMs: overrides.backendTimeoutMs }),
+    });
   };
   return { sinera: build("sinera"), dashboard: build("dashboard") };
 }
 
-export function buildApp(config: AppConfig, write?: (line: string) => void): AtpMcpApp {
-  const audit = createJsonAuditSink({ subjectSalt: config.logSubjectSalt, ...(write === undefined ? {} : { write }) });
+export function buildApp(config: AppConfig, overrides: CompositionOverrides = {}): AtpMcpApp {
+  const audit = createJsonAuditSink({
+    subjectSalt: config.logSubjectSalt,
+    ...(overrides.write === undefined ? {} : { write: overrides.write }),
+  });
   return createAtpMcpApp({
     config: config.http,
     tokenVerifier: createJwtTokenVerifier({
       issuer: config.auth.issuer,
       audience: config.auth.audience,
-      jwksUrl: config.auth.jwksUrl,
+      ...(overrides.jwks === undefined ? { jwksUrl: config.auth.jwksUrl } : { jwks: overrides.jwks }),
       algorithms: config.auth.algorithms,
       clients: config.auth.clients,
       clockToleranceSec: config.auth.clockToleranceSec,
+      ...(overrides.authNow === undefined ? {} : { now: overrides.authNow }),
     }),
-    chain: createViemChainReader({ rpcUrl: config.rpcUrl.href }),
-    backends: buildBackends(config),
+    chain: createViemChainReader({
+      ...(overrides.chainTransport === undefined ? { rpcUrl: config.rpcUrl.href } : { transport: overrides.chainTransport }),
+      ...(overrides.chainDeployment === undefined ? {} : { deployment: overrides.chainDeployment }),
+      ...(overrides.chainNow === undefined ? {} : { now: overrides.chainNow }),
+    }),
+    backends: buildBackends(config, overrides),
     gates: createStaticFeatureGates({
       preflightEnabledApps: APPLICATIONS.filter((app) => config.preflightEnabledApps.has(app)),
       executionEnabledApps: APPLICATIONS.filter((app) => config.executionEnabledApps.has(app)),
@@ -62,20 +106,59 @@ export function buildApp(config: AppConfig, write?: (line: string) => void): Atp
       maxKeys: RATE_LIMIT_MAX_KEYS,
     }),
     audit,
-    serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
+    serverInfo: { ...SERVER_INFO },
   });
 }
 
 /**
  * Structural view of the Node request for the SDK adapter. Deliberately omits
  * `auth`: nothing upstream of the app may inject pre-validated auth info.
+ *
+ * Body size: the SDK adapter buffers the whole body before `app.fetch` runs
+ * and answers an over-limit body with its OWN 413 (no hardening headers, no
+ * audit line). To keep the app's guard the only one that ever answers, the
+ * adapter's limit is set one byte above ours and this view yields at most
+ * `maxBodyBytes + 1` bytes; an oversized declared Content-Length is withheld
+ * from the adapter (the app re-counts actual bytes and never trusts it). The
+ * app therefore always sees "more than the limit" and answers with its
+ * hardened, audited 413 BODY_TOO_LARGE. At most limit+1 bytes are buffered.
  */
-function nodeRequestLike(req: IncomingMessage): NodeIncomingMessageLike {
+export function nodeRequestLike(req: IncomingMessage, maxBodyBytes: number): NodeIncomingMessageLike {
+  const headers = { ...req.headers };
+  const declared = headers["content-length"];
+  if (typeof declared === "string" && /^\d{1,15}$/.test(declared) && Number(declared) > maxBodyBytes) {
+    delete headers["content-length"];
+  }
+  const ceiling = maxBodyBytes + 1;
+  async function* capped(): AsyncGenerator<Uint8Array> {
+    let received = 0;
+    for await (const chunk of req) {
+      const bytes: Uint8Array = typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk;
+      const room = ceiling - received;
+      if (bytes.byteLength >= room) {
+        yield bytes.subarray(0, room);
+        return;
+      }
+      received += bytes.byteLength;
+      yield bytes;
+    }
+  }
   return {
     ...(req.method === undefined ? {} : { method: req.method }),
     ...(req.url === undefined ? {} : { url: req.url }),
-    headers: req.headers,
-    [Symbol.asyncIterator]: () => req[Symbol.asyncIterator](),
+    headers,
+    [Symbol.asyncIterator]: capped,
+  };
+}
+
+/** The `node:http` request listener serving `app` (exported for the Node-entry tests). */
+export function createNodeListener(app: AtpMcpApp, maxBodyBytes: number): RequestListener {
+  const handler = toNodeHandler(app, { maxRequestBodySize: maxBodyBytes + 1 });
+  return (req, res) => {
+    handler(nodeRequestLike(req, maxBodyBytes), res).catch(() => {
+      if (!res.headersSent) res.writeHead(500, { "cache-control": "no-store" });
+      res.end();
+    });
   };
 }
 
@@ -84,11 +167,6 @@ export async function main(env: Record<string, string | undefined> = process.env
   const app = buildApp(config);
   process.stdout.write(`${JSON.stringify({ event: "startup_config", config: describeConfig(config) })}\n`);
 
-  const handler = toNodeHandler(app, {
-    // The adapter buffers the body before our fetch runs; keep its bound equal
-    // to ours so it never holds more than the configured limit in memory.
-    maxRequestBodySize: config.http.maxBodyBytes,
-  });
   const server = createServer(
     {
       // Without this Node silently DROPS duplicate Authorization/Host headers
@@ -99,12 +177,7 @@ export async function main(env: Record<string, string | undefined> = process.env
       keepAliveTimeout: 5_000,
       maxHeaderSize: 16_384,
     },
-    (req, res) => {
-      handler(nodeRequestLike(req), res).catch(() => {
-        if (!res.headersSent) res.writeHead(500, { "cache-control": "no-store" });
-        res.end();
-      });
-    },
+    createNodeListener(app, config.http.maxBodyBytes),
   );
   server.maxRequestsPerSocket = 1_000;
 

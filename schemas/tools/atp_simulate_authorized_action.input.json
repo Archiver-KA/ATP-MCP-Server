@@ -6,7 +6,7 @@
       "description": "Opaque reference to a job approved by the caller's owning application.",
       "maxLength": 128,
       "minLength": 1,
-      "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+      "pattern": "^(?=.{1,128}$)[A-Za-z0-9][A-Za-z0-9_:-]*(?:\\.[A-Za-z0-9_:-]+)*$",
       "type": "string"
     }
   },

@@ -12,7 +12,9 @@
  *  - `redirect: "error"`, and a response whose final URL origin differs from
  *    the configured origin (or that is flagged redirected / 3xx) is rejected;
  *  - outbound headers are exactly: authorization (service credential),
- *    content-type, accept, x-atp-mcp-request-id (fresh UUID per request).
+ *    content-type, accept, x-atp-mcp-request-id (the MCP tool call's
+ *    server-generated correlation id when supplied and valid per
+ *    CORRELATION_ID_PATTERN, otherwise a fresh UUID).
  *    The inbound MCP bearer is never available here and never forwarded;
  *  - the body is `{ caller: {issuer, subject, clientId}, <validated refs> }`.
  *
@@ -41,7 +43,8 @@
 import { randomUUID } from "node:crypto";
 import { AtpError } from "../../core/errors.ts";
 import { APPLICATIONS } from "../../core/types.ts";
-import type { ApplicationBackend } from "../../core/ports.ts";
+import type { ApplicationBackend, BackendCallOptions } from "../../core/ports.ts";
+import { isCorrelationId } from "../../core/references.ts";
 import type {
   Application,
   CallerAssertion,
@@ -298,7 +301,10 @@ export function createHttpApplicationBackend(options: HttpApplicationBackendOpti
   }
 
   /** Performs exactly one POST. Returns the parsed JSON of a 200 response. */
-  async function exchange(operation: Operation, body: string, mode: Mode, signal: AbortSignal | undefined): Promise<unknown> {
+  async function exchange(operation: Operation, body: string, mode: Mode, options: BackendCallOptions | undefined): Promise<unknown> {
+    const signal = options?.signal;
+    // Never trust the caller's string as a header value: only the core grammar passes.
+    const requestId = isCorrelationId(options?.correlationId) ? options.correlationId : randomUUID();
     if (signal?.aborted === true) {
       throw mode === "execute"
         ? new AtpError("DEPENDENCY_UNAVAILABLE", "EXECUTION_NOT_SENT", { retrySafe: false, internalDetail: `${APP} aborted before send` })
@@ -325,7 +331,7 @@ export function createHttpApplicationBackend(options: HttpApplicationBackendOpti
             authorization,
             "content-type": "application/json",
             accept: "application/json",
-            [CORRELATION_HEADER]: randomUUID(),
+            [CORRELATION_HEADER]: requestId,
           },
           body,
           redirect: "error",
@@ -398,11 +404,11 @@ export function createHttpApplicationBackend(options: HttpApplicationBackendOpti
     operation: "getExecutionAttempt" | "getExecutionResult",
     caller: CallerAssertion,
     jobRef: string,
-    signal?: AbortSignal,
+    options?: BackendCallOptions,
   ): Promise<JobObservation> {
     const ref = requireJobRef(jobRef);
     const body = JSON.stringify({ caller: preflightCaller(caller), jobRef: ref });
-    const payload = await exchange(operation, body, "read", signal);
+    const payload = await exchange(operation, body, "read", options);
     const parsed = JobObservationSchema.safeParse(payload);
     if (!parsed.success) throw afterSendError("read", new ExchangeFailure("invalid", "JobObservation schema violation"));
     if (parsed.data.jobRef !== ref) throw mismatch("read", "jobRef");
@@ -413,24 +419,24 @@ export function createHttpApplicationBackend(options: HttpApplicationBackendOpti
     application,
     available: true,
 
-    async resolveSession(caller: CallerAssertion, sessionRef: string, signal?: AbortSignal): Promise<SessionBinding> {
+    async resolveSession(caller: CallerAssertion, sessionRef: string, options?: BackendCallOptions): Promise<SessionBinding> {
       if (!isSessionRef(sessionRef)) throw new AtpError("INVALID_INPUT", "SESSION_REF_INVALID");
       const body = JSON.stringify({ caller: preflightCaller(caller), sessionRef });
-      const payload = await exchange("resolveSession", body, "read", signal);
+      const payload = await exchange("resolveSession", body, "read", options);
       const parsed = SessionBindingSchema.safeParse(payload);
       if (!parsed.success) throw afterSendError("read", new ExchangeFailure("invalid", "SessionBinding schema violation"));
       if (parsed.data.sessionRef !== sessionRef) throw mismatch("read", "sessionRef");
       return toSessionBinding(parsed.data);
     },
 
-    getExecutionAttempt(caller: CallerAssertion, jobRef: string, signal?: AbortSignal): Promise<JobObservation> {
-      return readJob("getExecutionAttempt", caller, jobRef, signal);
+    getExecutionAttempt(caller: CallerAssertion, jobRef: string, options?: BackendCallOptions): Promise<JobObservation> {
+      return readJob("getExecutionAttempt", caller, jobRef, options);
     },
 
-    async simulateAuthorizedAction(caller: CallerAssertion, jobRef: string, signal?: AbortSignal): Promise<PreflightObservation> {
+    async simulateAuthorizedAction(caller: CallerAssertion, jobRef: string, options?: BackendCallOptions): Promise<PreflightObservation> {
       const ref = requireJobRef(jobRef);
       const body = JSON.stringify({ caller: preflightCaller(caller), jobRef: ref });
-      const payload = await exchange("simulateAuthorizedAction", body, "read", signal);
+      const payload = await exchange("simulateAuthorizedAction", body, "read", options);
       const parsed = PreflightObservationSchema.safeParse(payload);
       if (!parsed.success) throw afterSendError("read", new ExchangeFailure("invalid", "PreflightObservation schema violation"));
       if (parsed.data.jobRef !== ref) throw mismatch("read", "jobRef");
@@ -440,7 +446,7 @@ export function createHttpApplicationBackend(options: HttpApplicationBackendOpti
     async requestAuthorizedExecution(
       caller: CallerAssertion,
       request: { readonly jobRef: string; readonly requestId: string },
-      signal?: AbortSignal,
+      options?: BackendCallOptions,
     ): Promise<JobObservation> {
       // Everything up to fetch() is provably pre-send; errors here are not reconciliation.
       const jobRef: unknown = typeof request === "object" && request !== null ? request.jobRef : undefined;
@@ -448,15 +454,15 @@ export function createHttpApplicationBackend(options: HttpApplicationBackendOpti
       const ref = requireJobRef(jobRef);
       if (!isRequestId(requestId)) throw new AtpError("INVALID_INPUT", "REQUEST_ID_INVALID");
       const body = JSON.stringify({ caller: preflightCaller(caller), jobRef: ref, requestId });
-      const payload = await exchange("requestAuthorizedExecution", body, "execute", signal);
+      const payload = await exchange("requestAuthorizedExecution", body, "execute", options);
       const parsed = JobObservationSchema.safeParse(payload);
       if (!parsed.success) throw afterSendError("execute", new ExchangeFailure("invalid", "JobObservation schema violation"));
       if (parsed.data.jobRef !== ref) throw mismatch("execute", "jobRef");
       return toJobObservation(parsed.data);
     },
 
-    getExecutionResult(caller: CallerAssertion, jobRef: string, signal?: AbortSignal): Promise<JobObservation> {
-      return readJob("getExecutionResult", caller, jobRef, signal);
+    getExecutionResult(caller: CallerAssertion, jobRef: string, options?: BackendCallOptions): Promise<JobObservation> {
+      return readJob("getExecutionResult", caller, jobRef, options);
     },
   };
   return Object.freeze(backend);

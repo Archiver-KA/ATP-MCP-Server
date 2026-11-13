@@ -9,9 +9,10 @@
           "additionalProperties": false,
           "properties": {
             "assetId": {
-              "maxLength": 78,
-              "minLength": 1,
-              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "description": "bytes32 asset identifier, verbatim from AtomCore.",
+              "maxLength": 66,
+              "minLength": 66,
+              "pattern": "^0x[0-9a-f]{64}$",
               "type": "string"
             },
             "atomId": {

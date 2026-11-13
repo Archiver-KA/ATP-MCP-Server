@@ -4,6 +4,7 @@
  * driven by the official SDK client where possible.
  */
 import { beforeAll, describe, expect, it } from "vitest";
+import { rateLimitKey } from "../../src/core/rate-limit.ts";
 import {
   ALLOWED_ORIGIN,
   MAX_BODY,
@@ -11,6 +12,7 @@ import {
   RESOURCE_URL,
   connectClient,
   createHarness,
+  httpConfig,
   makeKey,
   mcpRequest,
   mint,
@@ -76,6 +78,27 @@ describe("discovery and health", () => {
     const text = await response.text();
     expect(text).toBe('{"status":"ok"}');
     expect(text).not.toContain("0.0.0-test");
+    expectNothingDispatched(h);
+  });
+
+  it("healthz skips the Host check but reflects nothing and is never cacheable (no poisoning vector)", async () => {
+    const h = harness();
+    const bodies = new Set<string>();
+    for (const host of ["evil.example", "10.0.0.7:8080", PUBLIC_HOST, "attacker.test:443"]) {
+      const response = await h.app.fetch(get("/healthz", { host, "x-forwarded-host": "evil.example", "x-original-url": "/admin" }));
+      expect(response.status).toBe(200);
+      expect(response.headers.get("cache-control")).toBe("no-store");
+      const names = [...response.headers.keys()].sort();
+      expect(names).toEqual(
+        ["cache-control", "content-security-policy", "content-type", "referrer-policy", "vary", "x-content-type-options", "x-correlation-id"].sort(),
+      );
+      const text = await response.text();
+      for (const [, value] of response.headers) expect(value).not.toContain("evil");
+      expect(text).not.toContain("evil");
+      expect(text).not.toContain("attacker");
+      bodies.add(text);
+    }
+    expect([...bodies]).toEqual(['{"status":"ok"}']);
     expectNothingDispatched(h);
   });
 
@@ -200,10 +223,8 @@ describe("pre-dispatch guards (before auth)", () => {
     expect(second.status).toBe(429);
     expect(second.headers.get("retry-after")).toBe("60");
     expectHardened(second);
-    expect(h.limiterKeys).toEqual([
-      JSON.stringify(["https://issuer.test.invalid", "user-123", "client-sinera"]),
-      JSON.stringify(["https://issuer.test.invalid", "user-123", "client-sinera"]),
-    ]);
+    const sharedKey = rateLimitKey({ issuer: "https://issuer.test.invalid", subject: "user-123", clientId: "client-sinera" });
+    expect(h.limiterKeys).toEqual([sharedKey, sharedKey]);
     expect(h.counters.serverFactory).toBe(1);
     const limited = h.audit.find((event) => event.reasonCode === "RATE_LIMITED");
     expect(limited).toMatchObject({ event: "http_rejected", clientId: "client-sinera", application: "sinera" });
@@ -334,16 +355,31 @@ describe("failure containment", () => {
     expectNothingDispatched(h);
   });
 
-  it("an unexpected internal error becomes a generic 500 with the correlation id", async () => {
-    // A limiter that throws simulates an unknown failure inside the pipeline.
+  it("a throwing rate limiter fails closed with 429 and nothing dispatched", async () => {
     const h = createHarness({
       verifier: verifierFor(key),
       rateLimiter: {
         tryConsume: () => {
-          throw new Error("boom: internal detail");
+          throw new Error("boom: limiter detail");
         },
       },
     });
+    const response = await h.app.fetch(mcpRequest({ token }));
+    expect(response.status).toBe(429);
+    expectHardened(response);
+    expect(await response.text()).not.toContain("boom");
+    expectNothingDispatched(h);
+  });
+
+  it("an unexpected internal error becomes a generic 500 with the correlation id", async () => {
+    // A configuration accessor that throws simulates an unknown failure inside dispatch.
+    const base = httpConfig();
+    const config = Object.defineProperty({ ...base }, "allowedHosts", {
+      get: () => {
+        throw new Error("boom: internal detail");
+      },
+    });
+    const h = createHarness({ verifier: verifierFor(key), config });
     const response = await h.app.fetch(mcpRequest({ token }));
     expect(response.status).toBe(500);
     expectHardened(response);

@@ -55,15 +55,27 @@ export interface ApplicationBackend {
   readonly application: Application;
   /** False when no reviewed backend contract is configured; every method then throws BLOCKED_INTEGRATION. */
   readonly available: boolean;
-  resolveSession(caller: CallerAssertion, sessionRef: string, signal?: AbortSignal): Promise<SessionBinding>;
-  getExecutionAttempt(caller: CallerAssertion, jobRef: string, signal?: AbortSignal): Promise<JobObservation>;
-  simulateAuthorizedAction(caller: CallerAssertion, jobRef: string, signal?: AbortSignal): Promise<PreflightObservation>;
+  resolveSession(caller: CallerAssertion, sessionRef: string, options?: BackendCallOptions): Promise<SessionBinding>;
+  getExecutionAttempt(caller: CallerAssertion, jobRef: string, options?: BackendCallOptions): Promise<JobObservation>;
+  simulateAuthorizedAction(caller: CallerAssertion, jobRef: string, options?: BackendCallOptions): Promise<PreflightObservation>;
   requestAuthorizedExecution(
     caller: CallerAssertion,
     request: { readonly jobRef: string; readonly requestId: string },
-    signal?: AbortSignal,
+    options?: BackendCallOptions,
   ): Promise<JobObservation>;
-  getExecutionResult(caller: CallerAssertion, jobRef: string, signal?: AbortSignal): Promise<JobObservation>;
+  getExecutionResult(caller: CallerAssertion, jobRef: string, options?: BackendCallOptions): Promise<JobObservation>;
+}
+
+/**
+ * Per-call options of an ApplicationBackend method. Neither field carries
+ * authority: `signal` bounds the work, `correlationId` is the server-generated
+ * id of the MCP tool call (src/core/references.ts CORRELATION_ID_PATTERN) so
+ * both sides' logs can be joined. An implementation that sends it on the wire
+ * MUST re-validate it and fall back to a fresh id when it does not match.
+ */
+export interface BackendCallOptions {
+  readonly signal?: AbortSignal;
+  readonly correlationId?: string;
 }
 
 export type ApplicationBackends = Readonly<Record<Application, ApplicationBackend>>;

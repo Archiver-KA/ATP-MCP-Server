@@ -244,6 +244,9 @@ function backend(env: Env, prefix: "SINERA" | "DASHBOARD"): BackendConfig | null
   if (token === undefined) throw new ConfigError(tokenName, `is required when ${PREFIX}${urlName} is set`);
   const baseUrl = httpsUrl(urlName, url);
   if (baseUrl.search !== "") throw new ConfigError(urlName, "must not contain a query string");
+  // The adapter calls fixed contract paths on this ORIGIN; a path here would be
+  // silently meaningless (and the adapter refuses it), so reject it by name.
+  if (baseUrl.pathname !== "/") throw new ConfigError(urlName, "must be an origin without a path");
   if (!SERVICE_TOKEN.test(token)) throw new ConfigError(tokenName, "must be 32-4096 printable non-space characters");
   return { baseUrl, serviceToken: token };
 }
@@ -307,7 +310,7 @@ export function loadConfig(env: Env): AppConfig {
     backends,
     preflightEnabledApps,
     executionEnabledApps,
-    rateLimitPerMinute: intInRange(env, "RATE_LIMIT_PER_MINUTE", 60, 1, 100_000),
+    rateLimitPerMinute: intInRange(env, "RATE_LIMIT_PER_MINUTE", 60, 5, 100_000),
     listenHost,
     listenPort: intInRange(env, "PORT", 8080, 1, 65_535),
     logSubjectSalt: salt,

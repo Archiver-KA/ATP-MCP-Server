@@ -28,6 +28,16 @@ function setup(mutate?: (fake: FakeChain) => void) {
 }
 
 describe("ChainReader.getSession — happy paths", () => {
+  it("reports the bytes32 assetScope verbatim as lowercase 32-byte hex (never a decimal)", async () => {
+    const scope = `0x${"f".repeat(63)}e` as const;
+    const { reader } = setup((f) => f.sessions.set(SESSION, { ...buyerSession(), assetScope: scope }));
+    const obs = await reader.getSession(SESSION);
+    expect(obs.found).toBe(true);
+    if (!obs.found) return;
+    expect(obs.session.assetScope).toBe(scope);
+    expect(obs.session.assetScope).toMatch(/^0x[0-9a-f]{64}$/);
+  });
+
   it("decodes an active NO_EXPIRY buyer session with current epoch", async () => {
     const { fake, reader } = setup((f) => f.sessions.set(SESSION, buyerSession()));
     const obs = await reader.getSession(SESSION);
@@ -58,7 +68,7 @@ describe("ChainReader.getSession — happy paths", () => {
       profileScope: id(0x9f),
       counterpartyScope: "0x00000000000000000000000000000000000000c1",
       objectScope: id(0),
-      assetScope: "0",
+      assetScope: id(0),
     });
     expect(obs.evidence).toMatchObject({ blockHash: fake.block.hash, finality: "FINALIZED", runtimeVerified: true });
     // Only DelegationManager code is verified for a session read, at the observation block.

@@ -242,9 +242,9 @@ describe("invalid references are rejected before any I/O", () => {
     const { fake, backend } = setup(() => jsonResponse(200, jobBody()));
     const controller = new AbortController();
     controller.abort();
-    expectAtp(await captureError(backend.getExecutionAttempt(CALLER, JOB_REF, controller.signal)), "DEPENDENCY_UNAVAILABLE", "BACKEND_REQUEST_ABORTED", true);
+    expectAtp(await captureError(backend.getExecutionAttempt(CALLER, JOB_REF, { signal: controller.signal })), "DEPENDENCY_UNAVAILABLE", "BACKEND_REQUEST_ABORTED", true);
     expectAtp(
-      await captureError(backend.requestAuthorizedExecution(CALLER, { jobRef: JOB_REF, requestId: REQUEST_ID }, controller.signal)),
+      await captureError(backend.requestAuthorizedExecution(CALLER, { jobRef: JOB_REF, requestId: REQUEST_ID }, { signal: controller.signal })),
       "DEPENDENCY_UNAVAILABLE",
       "EXECUTION_NOT_SENT",
       false,

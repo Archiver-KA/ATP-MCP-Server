@@ -13,6 +13,7 @@
     "test": "vitest run",
     "start": "node dist/main.js",
     "schemas:generate": "node --experimental-strip-types scripts/generate-schemas.ts",
+    "schemas:check": "node --experimental-strip-types scripts/generate-schemas.ts --check",
     "check": "npm run typecheck && npm test"
   },
   "dependencies": {

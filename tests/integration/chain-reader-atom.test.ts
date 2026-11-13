@@ -27,6 +27,15 @@ function setup(mutate?: (fake: FakeChain) => void) {
 }
 
 describe("ChainReader.getAtom — happy paths", () => {
+  it("reports the bytes32 assetId verbatim as lowercase 32-byte hex (never a decimal)", async () => {
+    const assetId = `0x${"f".repeat(63)}e` as const;
+    const { reader } = setup((f) => f.atoms.set(ATOM, activeAtom({ assetId })));
+    const obs = await reader.getAtom(ATOM);
+    expect(obs.found).toBe(true);
+    if (!obs.found) return;
+    expect(obs.atom.assetId).toBe(assetId);
+  });
+
   const nonFinalStates = [
     { ordinal: 0, name: "PENDING_ACCEPTANCE", disputeOpened: false },
     { ordinal: 1, name: "PENDING_REACCEPTANCE", disputeOpened: false },
@@ -51,7 +60,7 @@ describe("ChainReader.getAtom — happy paths", () => {
         rootBuyer: "0x00000000000000000000000000000000000000b1",
         rootSeller: "0x00000000000000000000000000000000000000c1",
         objectRef: id(0x0b1ec7),
-        assetId: BigInt(id(0xa55e7)).toString(),
+        assetId: id(0xa55e7),
         quantity: "3",
         disputeOpeningMode: "EITHER_ROOT",
         disputeOpened: s.disputeOpened,

@@ -12,6 +12,7 @@ import type {
   ApplicationBackends,
   AuditEvent,
   AuditSink,
+  BackendCallOptions,
   ChainReader,
   DeploymentPin,
   FeatureGates,
@@ -79,7 +80,7 @@ export function atomFacts(overrides: Partial<AtomFacts> = {}): AtomFacts {
     rootBuyer: hex("1", 20),
     rootSeller: hex("2", 20),
     objectRef: hex("3", 32),
-    assetId: "1",
+    assetId: hex("5", 32),
     quantity: "1",
     disputeOpeningMode: "DISABLED",
     disputeOpened: false,
@@ -118,7 +119,7 @@ export function sessionFacts(overrides: Partial<SessionFacts> = {}): SessionFact
     profileScope: hex("0", 32),
     counterpartyScope: hex("0", 20),
     objectScope: hex("0", 32),
-    assetScope: "0",
+    assetScope: hex("0", 32),
     ...overrides,
   };
 }
@@ -141,7 +142,7 @@ export function preflight(overrides: Partial<PreflightObservation> = {}): Prefli
     jobRef: JOB_REF,
     action: "PAY",
     wouldSucceed: true,
-    checks: [{ name: "session.active", passed: true, code: "OK" }],
+    checks: [{ name: "SESSION_ACTIVE", passed: true, code: "PASSED" }],
     observedAt: "2026-11-01T00:00:00Z",
     ...overrides,
   };
@@ -191,6 +192,7 @@ export interface BackendCall {
   readonly method: BackendMethod;
   readonly caller: CallerAssertion;
   readonly args: unknown;
+  readonly options: BackendCallOptions | undefined;
 }
 
 export class CountingBackend implements ApplicationBackend {
@@ -213,31 +215,32 @@ export class CountingBackend implements ApplicationBackend {
     this.application = application;
     this.available = available;
   }
-  private record(method: BackendMethod, caller: CallerAssertion, args: unknown): void {
-    this.calls.push({ method, caller: { ...caller }, args });
+  private record(method: BackendMethod, caller: CallerAssertion, args: unknown, options: BackendCallOptions | undefined): void {
+    this.calls.push({ method, caller: { ...caller }, args, options });
     if (!this.available) throw new AtpError("BLOCKED_INTEGRATION", "BACKEND_NOT_CONFIGURED");
   }
-  async resolveSession(caller: CallerAssertion, sessionRef: string): Promise<SessionBinding> {
-    this.record("resolveSession", caller, sessionRef);
+  async resolveSession(caller: CallerAssertion, sessionRef: string, options?: BackendCallOptions): Promise<SessionBinding> {
+    this.record("resolveSession", caller, sessionRef, options);
     return this.resolveSessionBehaviour(sessionRef);
   }
-  async getExecutionAttempt(caller: CallerAssertion, jobRef: string): Promise<JobObservation> {
-    this.record("getExecutionAttempt", caller, jobRef);
+  async getExecutionAttempt(caller: CallerAssertion, jobRef: string, options?: BackendCallOptions): Promise<JobObservation> {
+    this.record("getExecutionAttempt", caller, jobRef, options);
     return this.getExecutionAttemptBehaviour(jobRef);
   }
-  async simulateAuthorizedAction(caller: CallerAssertion, jobRef: string): Promise<PreflightObservation> {
-    this.record("simulateAuthorizedAction", caller, jobRef);
+  async simulateAuthorizedAction(caller: CallerAssertion, jobRef: string, options?: BackendCallOptions): Promise<PreflightObservation> {
+    this.record("simulateAuthorizedAction", caller, jobRef, options);
     return this.simulateBehaviour(jobRef);
   }
   async requestAuthorizedExecution(
     caller: CallerAssertion,
     request: { readonly jobRef: string; readonly requestId: string },
+    options?: BackendCallOptions,
   ): Promise<JobObservation> {
-    this.record("requestAuthorizedExecution", caller, { ...request });
+    this.record("requestAuthorizedExecution", caller, { ...request }, options);
     return this.requestExecutionBehaviour({ ...request });
   }
-  async getExecutionResult(caller: CallerAssertion, jobRef: string): Promise<JobObservation> {
-    this.record("getExecutionResult", caller, jobRef);
+  async getExecutionResult(caller: CallerAssertion, jobRef: string, options?: BackendCallOptions): Promise<JobObservation> {
+    this.record("getExecutionResult", caller, jobRef, options);
     return this.getExecutionResultBehaviour(jobRef);
   }
 }

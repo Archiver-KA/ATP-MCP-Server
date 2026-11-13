@@ -183,6 +183,32 @@ describe("request egress", () => {
     }
   });
 
+  it("a valid correlation id is sent as x-atp-mcp-request-id on every method", async () => {
+    const { fake, backend } = setup();
+    const correlationId = crypto.randomUUID();
+    const options = { correlationId };
+    await Promise.allSettled([
+      backend.resolveSession(CALLER, SESSION_REF, options),
+      backend.getExecutionAttempt(CALLER, JOB_REF, options),
+      backend.simulateAuthorizedAction(CALLER, JOB_REF, options),
+      backend.requestAuthorizedExecution(CALLER, { jobRef: JOB_REF, requestId: REQUEST_ID }, options),
+      backend.getExecutionResult(CALLER, JOB_REF, options),
+    ]);
+    expect(fake.requests).toHaveLength(5);
+    for (const r of fake.requests) expect(r.headers["x-atp-mcp-request-id"]).toBe(correlationId);
+  });
+
+  it("an invalid correlation id is never sent; a fresh UUID is used instead", async () => {
+    for (const bad of ["", "x\r\nX-Injected: 1", "../a", "a b", "é", "a".repeat(129), "-lead"]) {
+      const { fake, backend } = setup();
+      await backend.getExecutionAttempt(CALLER, JOB_REF, { correlationId: bad });
+      expect(fake.requests).toHaveLength(1);
+      const sent = fake.requests[0]?.headers["x-atp-mcp-request-id"];
+      expect(sent).not.toBe(bad);
+      expect(sent).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    }
+  });
+
   it("the inbound MCP token never appears in any outbound request, even if smuggled into the caller object", async () => {
     const { fake, backend } = setup();
     const smuggling = { ...CALLER, token: INBOUND_MCP_TOKEN, authorization: `Bearer ${INBOUND_MCP_TOKEN}`, headers: { authorization: INBOUND_MCP_TOKEN } };

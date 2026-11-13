@@ -454,8 +454,8 @@ export function createViemChainReader(options: ViemChainReaderOptions): ChainRea
         rootBuyer,
         rootSeller,
         objectRef: lowerHex32(r.objectRef, "objectRef"),
-        // bytes32 on-chain; reported as the equivalent uint256 decimal string (core type UintString).
-        assetId: BigInt(lowerHex32(r.assetId, "assetId")).toString(),
+        // bytes32 on-chain (ReceiptData.assetId); reported verbatim as lowercase 32-byte hex.
+        assetId: lowerHex32(r.assetId, "assetId"),
         quantity: r.quantity.toString(),
         disputeOpeningMode,
         disputeOpened: r.disputeOpened,
@@ -579,8 +579,8 @@ export function createViemChainReader(options: ViemChainReaderOptions): ChainRea
         profileScope: lowerHex32(t.profileScope, "profileScope"),
         counterpartyScope: lowerAddress(t.counterpartyScope, "counterpartyScope"),
         objectScope: lowerHex32(t.objectScope, "objectScope"),
-        // bytes32 on-chain; reported as the equivalent uint256 decimal string (core type UintString).
-        assetScope: BigInt(lowerHex32(t.assetScope, "assetScope")).toString(),
+        // bytes32 on-chain (DelegationTerms.assetScope); reported verbatim as lowercase 32-byte hex.
+        assetScope: lowerHex32(t.assetScope, "assetScope"),
       };
       await confirmBlock(rpc, block);
       return { found: true, session, evidence: evidence(block) };

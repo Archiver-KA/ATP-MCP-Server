@@ -127,7 +127,8 @@ export interface AtomFacts {
   readonly rootBuyer: Address;
   readonly rootSeller: Address;
   readonly objectRef: Hex32;
-  readonly assetId: UintString;
+  /** bytes32 on-chain (IAtomCore.ReceiptData.assetId): lowercase 32-byte hex, never a decimal. */
+  readonly assetId: Hex32;
   readonly quantity: UintString;
   readonly disputeOpeningMode: DisputeOpeningMode;
   readonly disputeOpened: boolean;
@@ -175,7 +176,8 @@ export interface SessionFacts {
   readonly profileScope: Hex32;
   readonly counterpartyScope: Address;
   readonly objectScope: Hex32;
-  readonly assetScope: UintString;
+  /** bytes32 on-chain (ATPTypes.DelegationTerms.assetScope): lowercase 32-byte hex, never a decimal. */
+  readonly assetScope: Hex32;
 }
 
 export type SessionObservation =
