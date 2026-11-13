@@ -71,5 +71,7 @@ Precedence when evidence conflicts: `RECONCILIATION_REQUIRED` > `CONFIRMED` > `S
 | Signer release evidence (the 2026-11-03 review was `NO-GO` at that snapshot), feature-flag state, policy-owner quorum isolation, kill switch, timeout/ambiguous-send reconciliation | Sinera signer owners | **UNVERIFIED** |
 | Owner authorization for any testnet write and the testnet E2E run | Release owner | **Not given / not run** |
 
+**Approver of record (stated by the repository owner on 2026-11-13):** the Sinera administrator, who is also the owner of this repository, reviews and approves the Application Adapter API v1 contract and the rows above. Naming the approver is not the approval: the contract remains `DESIGN_PROPOSAL` and every row keeps its status until the approver records an explicit decision for it.
+
 Until every row is closed the integration stays `BLOCKED_INTEGRATION`, with zero signer calls.
 
