@@ -1,0 +1,85 @@
+{
+  "$comment": "SYNTHETIC EXAMPLE. All identifiers are fake. Generated from a real tools/call by tests/contracts/tools-examples.test.ts.",
+  "summary": "Ledger reports CONFIRMED with an Atom id; the Atom is independently observed on AtomCore at the finalized block.",
+  "serverSideContext": {
+    "note": "Selected by the server from the verified token and operator configuration; never from tool arguments.",
+    "application": "sinera",
+    "grantedScopes": [
+      "atp:read"
+    ],
+    "operatorGates": {
+      "preflight": false,
+      "execution": false
+    }
+  },
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "atp_get_execution_result",
+      "arguments": {
+        "jobRef": "job-synthetic-0001"
+      }
+    }
+  },
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"status\":\"OBSERVED\",\"source\":\"APPLICATION_LEDGER\",\"job\":{\"jobRef\":\"job-synthetic-0001\",\"action\":\"PAY\",\"kind\":\"CONFIRMED\",\"upstreamCode\":\"PAID\",\"atomId\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"transactionHash\":\"0x7777777777777777777777777777777777777777777777777777777777777777\",\"observedAt\":\"2026-11-01T00:00:00Z\"},\"chainReadback\":{\"status\":\"ATOM_OBSERVED\",\"atom\":{\"atomId\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"FINALIZED\",\"terminalOutcome\":\"RELEASE\",\"configId\":\"0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"completionMode\":\"ROOT_OR_DELEGATE\",\"rootBuyer\":\"0x1111111111111111111111111111111111111111\",\"rootSeller\":\"0x2222222222222222222222222222222222222222\",\"objectRef\":\"0x3333333333333333333333333333333333333333333333333333333333333333\",\"assetId\":\"1\",\"quantity\":\"1\",\"disputeOpeningMode\":\"DISABLED\",\"disputeOpened\":false,\"finalized\":true,\"finalizationRoute\":\"BUYER_COMPLETION_DELEGATE\",\"finalizedBy\":\"0x4444444444444444444444444444444444444444\",\"finalizedAt\":\"1800000000\",\"sellerShareBps\":10000},\"evidence\":{\"source\":\"ATP_CHAIN_READ\",\"chainId\":97,\"deploymentId\":\"synthetic-test-deployment\",\"protocolVersion\":\"2.4.0\",\"configId\":\"0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"blockNumber\":\"1000000\",\"blockHash\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"blockTimestamp\":\"1800000100\",\"finality\":\"FINALIZED\",\"runtimeVerified\":true}}}"
+      }
+    ],
+    "structuredContent": {
+      "status": "OBSERVED",
+      "source": "APPLICATION_LEDGER",
+      "job": {
+        "jobRef": "job-synthetic-0001",
+        "action": "PAY",
+        "kind": "CONFIRMED",
+        "upstreamCode": "PAID",
+        "atomId": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "transactionHash": "0x7777777777777777777777777777777777777777777777777777777777777777",
+        "observedAt": "2026-11-01T00:00:00Z"
+      },
+      "chainReadback": {
+        "status": "ATOM_OBSERVED",
+        "atom": {
+          "atomId": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+          "state": "FINALIZED",
+          "terminalOutcome": "RELEASE",
+          "configId": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "completionMode": "ROOT_OR_DELEGATE",
+          "rootBuyer": "0x1111111111111111111111111111111111111111",
+          "rootSeller": "0x2222222222222222222222222222222222222222",
+          "objectRef": "0x3333333333333333333333333333333333333333333333333333333333333333",
+          "assetId": "1",
+          "quantity": "1",
+          "disputeOpeningMode": "DISABLED",
+          "disputeOpened": false,
+          "finalized": true,
+          "finalizationRoute": "BUYER_COMPLETION_DELEGATE",
+          "finalizedBy": "0x4444444444444444444444444444444444444444",
+          "finalizedAt": "1800000000",
+          "sellerShareBps": 10000
+        },
+        "evidence": {
+          "source": "ATP_CHAIN_READ",
+          "chainId": 97,
+          "deploymentId": "synthetic-test-deployment",
+          "protocolVersion": "2.4.0",
+          "configId": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+          "blockNumber": "1000000",
+          "blockHash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "blockTimestamp": "1800000100",
+          "finality": "FINALIZED",
+          "runtimeVerified": true
+        }
+      }
+    }
+  },
+  "downstreamCalls": {
+    "chain": 1,
+    "backend": 1
+  }
+}

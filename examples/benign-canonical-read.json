@@ -1,0 +1,74 @@
+{
+  "$comment": "SYNTHETIC EXAMPLE. All identifiers are fake. Generated from a real tools/call by tests/contracts/tools-examples.test.ts.",
+  "summary": "Read-scoped caller reads an Atom on the pinned deployment; canonical facts with finalized-block evidence.",
+  "serverSideContext": {
+    "note": "Selected by the server from the verified token and operator configuration; never from tool arguments.",
+    "application": "sinera",
+    "grantedScopes": [
+      "atp:read"
+    ],
+    "operatorGates": {
+      "preflight": false,
+      "execution": false
+    }
+  },
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "atp_get_atom",
+      "arguments": {
+        "chainId": 97,
+        "atomCore": "0xeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+        "atomId": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+      }
+    }
+  },
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"status\":\"FOUND\",\"atom\":{\"atomId\":\"0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\",\"state\":\"ACTIVE\",\"terminalOutcome\":\"NONE\",\"configId\":\"0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"completionMode\":\"ROOT_OR_DELEGATE\",\"rootBuyer\":\"0x1111111111111111111111111111111111111111\",\"rootSeller\":\"0x2222222222222222222222222222222222222222\",\"objectRef\":\"0x3333333333333333333333333333333333333333333333333333333333333333\",\"assetId\":\"1\",\"quantity\":\"1\",\"disputeOpeningMode\":\"DISABLED\",\"disputeOpened\":false,\"finalized\":false,\"finalizationRoute\":\"NONE\",\"finalizedBy\":null,\"finalizedAt\":null,\"sellerShareBps\":null},\"evidence\":{\"source\":\"ATP_CHAIN_READ\",\"chainId\":97,\"deploymentId\":\"synthetic-test-deployment\",\"protocolVersion\":\"2.4.0\",\"configId\":\"0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc\",\"blockNumber\":\"1000000\",\"blockHash\":\"0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\",\"blockTimestamp\":\"1800000000\",\"finality\":\"FINALIZED\",\"runtimeVerified\":true}}"
+      }
+    ],
+    "structuredContent": {
+      "status": "FOUND",
+      "atom": {
+        "atomId": "0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        "state": "ACTIVE",
+        "terminalOutcome": "NONE",
+        "configId": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "completionMode": "ROOT_OR_DELEGATE",
+        "rootBuyer": "0x1111111111111111111111111111111111111111",
+        "rootSeller": "0x2222222222222222222222222222222222222222",
+        "objectRef": "0x3333333333333333333333333333333333333333333333333333333333333333",
+        "assetId": "1",
+        "quantity": "1",
+        "disputeOpeningMode": "DISABLED",
+        "disputeOpened": false,
+        "finalized": false,
+        "finalizationRoute": "NONE",
+        "finalizedBy": null,
+        "finalizedAt": null,
+        "sellerShareBps": null
+      },
+      "evidence": {
+        "source": "ATP_CHAIN_READ",
+        "chainId": 97,
+        "deploymentId": "synthetic-test-deployment",
+        "protocolVersion": "2.4.0",
+        "configId": "0xcccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+        "blockNumber": "1000000",
+        "blockHash": "0xbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+        "blockTimestamp": "1800000000",
+        "finality": "FINALIZED",
+        "runtimeVerified": true
+      }
+    }
+  },
+  "downstreamCalls": {
+    "chain": 1,
+    "backend": 0
+  }
+}

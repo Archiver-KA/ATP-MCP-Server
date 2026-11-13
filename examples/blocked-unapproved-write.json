@@ -1,0 +1,51 @@
+{
+  "$comment": "SYNTHETIC EXAMPLE. All identifiers are fake. Generated from a real tools/call by tests/contracts/tools-examples.test.ts.",
+  "summary": "Execution requested while the operator execution gate is off: denied before any backend call.",
+  "serverSideContext": {
+    "note": "Selected by the server from the verified token and operator configuration; never from tool arguments.",
+    "application": "sinera",
+    "grantedScopes": [
+      "atp:read",
+      "atp:preflight",
+      "atp:execute"
+    ],
+    "operatorGates": {
+      "preflight": true,
+      "execution": false
+    }
+  },
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "atp_request_authorized_execution",
+      "arguments": {
+        "jobRef": "job-synthetic-0001",
+        "requestId": "req-synthetic-0001"
+      }
+    }
+  },
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"status\":\"ERROR\",\"error\":{\"category\":\"BLOCKED_POLICY\",\"reasonCode\":\"EXECUTION_DISABLED\",\"retrySafe\":false,\"correlationId\":\"corr-synthetic-0001\"}}"
+      }
+    ],
+    "structuredContent": {
+      "status": "ERROR",
+      "error": {
+        "category": "BLOCKED_POLICY",
+        "reasonCode": "EXECUTION_DISABLED",
+        "retrySafe": false,
+        "correlationId": "corr-synthetic-0001"
+      }
+    },
+    "isError": true
+  },
+  "downstreamCalls": {
+    "chain": 0,
+    "backend": 0
+  }
+}

@@ -172,4 +172,4 @@ export const DELEGATION_MANAGER_ABI = [
  * `{ AtomCore: ATOM_CORE_ABI, DelegationManager: DELEGATION_MANAGER_ABI }`.
  * Changing any fragment requires re-reviewing it against the forge JSON.
  */
-export const ABI_FRAGMENTS_SHA256 = "PLACEHOLDER";
+export const ABI_FRAGMENTS_SHA256 = "ce24cc01070188905c19f8a72d12c36c28249918ebb972d4c5df6c87e0def5a0";

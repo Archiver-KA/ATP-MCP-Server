@@ -4,8 +4,8 @@
  * deployment. Fakes are strict: an unexpected call is recorded and, unless a
  * behaviour was configured, throws so a test cannot pass by accident.
  */
-import { Client } from "@modelcontextprotocol/client";
-import { InMemoryTransport } from "@modelcontextprotocol/server";
+import { Client, StreamableHTTPClientTransport } from "@modelcontextprotocol/client";
+import { InMemoryTransport, createMcpHandler } from "@modelcontextprotocol/server";
 import { AtpError } from "../../src/core/errors.ts";
 import type {
   ApplicationBackend,
@@ -341,6 +341,27 @@ export async function connect(deps: ToolDeps, request: ToolRequest): Promise<Con
     close: async () => {
       await client.close();
       await server.close();
+    },
+  };
+}
+
+/**
+ * Real SDK client ↔ createMcpHandler over an injected fetch, negotiated at the
+ * 2026-07-28 revision (the modern, stateless era the deployment serves; legacy
+ * is rejected). The factory builds a fresh server per HTTP request.
+ */
+export async function connectModern(deps: ToolDeps, request: ToolRequest): Promise<Connected> {
+  const handler = createMcpHandler(() => createAtpMcpServer(deps, request), { legacy: "reject", responseMode: "json" });
+  const transport = new StreamableHTTPClientTransport(new URL("http://mcp.test.invalid/mcp"), {
+    fetch: (url, init) => handler.fetch(new Request(url, init)),
+  });
+  const client = new Client({ name: "atp-tool-tests", version: "0.0.0" }, { versionNegotiation: { mode: { pin: "2026-07-28" } } });
+  await client.connect(transport);
+  return {
+    client,
+    close: async () => {
+      await client.close();
+      await handler.close();
     },
   };
 }

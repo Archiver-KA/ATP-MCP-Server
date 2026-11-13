@@ -1,0 +1,48 @@
+{
+  "$comment": "SYNTHETIC EXAMPLE. All identifiers are fake. Generated from a real tools/call by tests/contracts/tools-examples.test.ts.",
+  "summary": "Caller asks for a job its owning application does not let it see: one indistinguishable FORBIDDEN, no detail.",
+  "serverSideContext": {
+    "note": "Selected by the server from the verified token and operator configuration; never from tool arguments.",
+    "application": "dashboard",
+    "grantedScopes": [
+      "atp:read"
+    ],
+    "operatorGates": {
+      "preflight": false,
+      "execution": false
+    }
+  },
+  "request": {
+    "jsonrpc": "2.0",
+    "id": 1,
+    "method": "tools/call",
+    "params": {
+      "name": "atp_get_execution_attempt",
+      "arguments": {
+        "jobRef": "job-synthetic-other-tenant"
+      }
+    }
+  },
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"status\":\"ERROR\",\"error\":{\"category\":\"FORBIDDEN\",\"reasonCode\":\"REFERENCE_NOT_VISIBLE\",\"retrySafe\":false,\"correlationId\":\"corr-synthetic-0001\"}}"
+      }
+    ],
+    "structuredContent": {
+      "status": "ERROR",
+      "error": {
+        "category": "FORBIDDEN",
+        "reasonCode": "REFERENCE_NOT_VISIBLE",
+        "retrySafe": false,
+        "correlationId": "corr-synthetic-0001"
+      }
+    },
+    "isError": true
+  },
+  "downstreamCalls": {
+    "chain": 0,
+    "backend": 1
+  }
+}
