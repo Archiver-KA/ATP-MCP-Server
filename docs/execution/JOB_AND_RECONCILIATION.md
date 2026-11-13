@@ -17,6 +17,37 @@ REQUESTED -> VERIFIED -> CLAIMED -> ATTEMPT_RECORDED -> SUBMITTED
 
 These labels describe architectural categories, **not** permission to introduce tables or new status transitions. Existing Sinera signer has its own `DONE`, `HELD`, `RETRY` and `SUBMITTED`, `FAILED`, `AMBIGUOUS` evidence; preserve exact producer semantics when implementing adapters.
 
+## What MCP implements (and what stays with the backend)
+
+`atp_request_authorized_execution` is a thin, single-shot forwarder ([`src/tools/handlers.ts`](../../src/tools/handlers.ts), [`src/adapters/app/http.ts`](../../src/adapters/app/http.ts)). Evidence: `IMPLEMENTED_TESTED` against a fake backend and a fake `fetch`.
+
+| Situation | MCP result | Retry by MCP | Test |
+| --- | --- | --- | --- |
+| Reference, request id or caller assertion malformed (before any I/O) | `INVALID_INPUT` (provably not sent; the schema layer rejects malformed arguments first) | none | `integration/backend-http.test.ts` |
+| Caller signal already aborted before `fetch` | adapter: `DEPENDENCY_UNAVAILABLE / EXECUTION_NOT_SENT`; the tool layer (`mapExecuteFailure`) deliberately widens every `DEPENDENCY_UNAVAILABLE` on this path to `RECONCILIATION_REQUIRED / EXECUTION_OUTCOME_UNKNOWN` (conservative). A request cancelled before dispatch makes zero backend calls. | none | `integration/backend-http.test.ts`, `contracts/tools-semantics.test.ts` |
+| Timeout, abort mid-flight, timeout while the body streams | `RECONCILIATION_REQUIRED / EXECUTION_OUTCOME_UNKNOWN`, `retrySafe: false` | none (one request) | `integration/backend-execute.test.ts` |
+| Network error, redirect, foreign origin, wrong content type, oversized or non-JSON body, schema violation, unknown error code | same | none | `integration/backend-execute.test.ts`, `integration/backend-errors.test.ts` |
+| Backend 5xx (`INTERNAL_ERROR`, `UNAVAILABLE`) | same | none | `integration/backend-errors.test.ts` |
+| Backend answers a different `jobRef` | `RECONCILIATION_REQUIRED` (confused-deputy signal) | none | `integration/backend-http.test.ts`, `contracts/tools-semantics.test.ts` |
+| Backend well-formed 4xx (`INVALID_REQUEST`, `CALLER_NOT_LINKED`, `REFERENCE_NOT_ACCESSIBLE`, `REQUEST_ID_CONFLICT`, `STALE_STATE`, `BLOCKED_*`, `RATE_LIMITED`) | the mapped category; **not** reconciliation | none | `integration/backend-execute.test.ts` ("a well-formed explicit 4xx rejection is not reconciliation") |
+| Backend answers `kind: RECONCILIATION_REQUIRED` or HTTP 409 `RECONCILIATION_REQUIRED` | returned as the observation / category | none | `integration/backend-execute.test.ts` |
+| Backend `AtpError` marked `retrySafe` on the execute path | reported `retrySafe: false` | none | `contracts/tools-semantics.test.ts` |
+| Output fails strict validation | `RECONCILIATION_REQUIRED / BACKEND_RESPONSE_INVALID` | none | `contracts/tools-semantics.test.ts` |
+| Repeated identical calls | each is forwarded as is; MCP never deduplicates | none | `integration/backend-execute.test.ts` |
+
+The best result MCP can ever report for an execute request is the backend's observation kind. It never reports success, and a subsequent `atp_get_execution_result` adds an independent AtomCore readback only when the ledger says `CONFIRMED` with an Atom id.
+
+### Obligations that remain with the owning backend (not provable here)
+
+1. Idempotency per job: repeating `jobs/execute` for one job returns the same authoritative observation and never creates a second claim, attempt or commercial intent; `requestId` is a replay key only and a reuse with a different `jobRef` is rejected (409 `REQUEST_ID_CONFLICT`).
+2. Durable claim and attempt record before any unsafe submission, with the owning ledger's CAS semantics.
+3. Signer hand-off through the existing `{jobId, leaseToken}` path, which MCP never sees.
+4. Reconciliation of `AMBIGUOUS` / failed attempts against canonical finalized chain evidence, and the only decision that a retry is safe (`NO_EFFECT`).
+5. Resolution of the caller to an account, job ownership, Root binding, session and action checks.
+6. Responses limited to the closed adapter schemas; unknown or ambiguous outcomes reported as `RECONCILIATION_REQUIRED`, never `NO_EFFECT`.
+
+Full list: [guides/application-adapter-api.md](../guides/application-adapter-api.md). `NO_EFFECT` is the only observation after which a retry may be considered, and that decision is the backend's.
+
 ## Uniqueness and effects-before-interactions
 
 - Durable application uniqueness and claim ownership must be serialized before network submission; use the owning ledger's validated transaction/CAS semantics.

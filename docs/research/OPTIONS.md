@@ -19,4 +19,4 @@ Evaluate exact protocol interoperability, auth isolation, prevention of privileg
 
 ## Final candidate
 
-Use independent `ATP-MCP-Server` as a **stateless tool façade**. It resolves the caller and delegates read/simulation/approved execution to a named, verified application adapter. It never becomes a Root, issuer, signer, commercial policy engine, token custodian or lifecycle writer. Leave deployment provider and exact dependency versions as `UNVERIFIED` until implementation evidence is recorded.
+Use independent `ATP-MCP-Server` as a **stateless tool façade**. It resolves the caller and delegates read/simulation/approved execution to a named, verified application adapter. It never becomes a Root, issuer, signer, commercial policy engine, token custodian or lifecycle writer. Status 2026-11-13: dependency versions are pinned and tested locally ([SOURCE_REGISTER.md](SOURCE_REGISTER.md)); the recorded hosting form is a Node 22 container ([deploy/DEPLOYMENT.md](../../deploy/DEPLOYMENT.md)). The deployment provider and any actual deployment remain `UNVERIFIED`, and the Cloudflare Worker option is untested.
