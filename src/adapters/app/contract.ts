@@ -7,7 +7,7 @@
  */
 import { z } from "zod";
 import { JOB_ACTIONS, JOB_OBSERVATION_KINDS } from "../../core/types.ts";
-import type { ErrorCategory } from "../../core/errors.ts";
+import { REFERENCE_NOT_ACCESSIBLE, type ErrorCategory } from "../../core/errors.ts";
 import type { Hex32, JobObservation, PreflightObservation, SessionBinding } from "../../core/types.ts";
 import {
   HEX32_PATTERN,
@@ -173,7 +173,7 @@ export const BACKEND_ERROR_TABLE: Readonly<Record<BackendErrorCode, BackendError
   SERVICE_UNAUTHENTICATED: { status: 401, category: "DEPENDENCY_UNAVAILABLE", reason: "BACKEND_SERVICE_AUTH_FAILED", retryable: false, executeOutcomeUnknown: false },
   SERVICE_FORBIDDEN: { status: 403, category: "DEPENDENCY_UNAVAILABLE", reason: "BACKEND_SERVICE_AUTH_FAILED", retryable: false, executeOutcomeUnknown: false },
   CALLER_NOT_LINKED: { status: 403, category: "FORBIDDEN", reason: "CALLER_NOT_LINKED", retryable: false, executeOutcomeUnknown: false },
-  REFERENCE_NOT_ACCESSIBLE: { status: 403, category: "FORBIDDEN", reason: "REFERENCE_NOT_ACCESSIBLE", retryable: false, executeOutcomeUnknown: false },
+  REFERENCE_NOT_ACCESSIBLE: { status: 403, category: "FORBIDDEN", reason: REFERENCE_NOT_ACCESSIBLE, retryable: false, executeOutcomeUnknown: false },
   REQUEST_ID_CONFLICT: { status: 409, category: "INVALID_INPUT", reason: "REQUEST_ID_REUSED", retryable: false, executeOutcomeUnknown: false },
   STALE_STATE: { status: 409, category: "STALE_STATE", reason: "BACKEND_STALE_STATE", retryable: false, executeOutcomeUnknown: false },
   RECONCILIATION_REQUIRED: { status: 409, category: "RECONCILIATION_REQUIRED", reason: "BACKEND_RECONCILIATION_REQUIRED", retryable: false, executeOutcomeUnknown: false },

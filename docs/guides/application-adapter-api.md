@@ -25,7 +25,7 @@ MCP must not own accounts, jobs, idempotency or signing, and it must never call 
 
 ## Operations
 
-Every request body is `{ caller, <reference> }` with `caller = { issuer, subject, clientId }` (printable ASCII, 1-512 characters each). The caller assertion is **not a credential**; the backend must map it to an account with its own linking records and must not accept tenancy, Root, wallet or action fields from the request (the schemas have `additionalProperties: false`).
+Every request body is `{ caller, <reference> }` with `caller = { issuer, subject, clientId }` (visible ASCII without spaces, 1-255 characters each: the same `CALLER_IDENTITY_PATTERN` the token verifier enforces). The caller assertion is **not a credential**; the backend must map it to an account with its own linking records and must not accept tenancy, Root, wallet or action fields from the request (the schemas have `additionalProperties: false`).
 
 | Operation | Path | Request | 200 response |
 | --- | --- | --- | --- |

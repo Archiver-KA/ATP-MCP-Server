@@ -8,6 +8,7 @@
  */
 import { createRemoteJWKSet, errors as joseErrors, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from "jose";
 import { AtpError } from "../core/errors.ts";
+import { CALLER_IDENTITY_PATTERN, isCallerIdentity } from "../core/references.ts";
 import type { AuthenticatedCaller } from "../core/types.ts";
 import type { ClientRegistration, JwsAlgorithm } from "../config.ts";
 
@@ -37,7 +38,8 @@ export interface JwtTokenVerifierOptions {
 /** Compact JWS only (three base64url segments); also bounds parser work. */
 const COMPACT_JWS = /^[A-Za-z0-9_-]{2,4096}\.[A-Za-z0-9_-]{2,8192}\.[A-Za-z0-9_-]{2,1024}$/;
 export const MAX_TOKEN_LENGTH = 12_000;
-const MAX_SUBJECT_LENGTH = 255;
+/** Issuer, subject and client id share one grammar with the backend adapter's caller pre-flight. */
+export { CALLER_IDENTITY_PATTERN };
 const MAX_SCOPES = 64;
 const SCOPE_TOKEN = /^[\x21\x23-\x5b\x5d-\x7e]{1,128}$/;
 /** RFC 9068 `at+jwt`, or the generic/absent typ many authorization servers emit. Anything else (e.g. ID tokens, logout tokens) is not an access token for us. */
@@ -49,10 +51,6 @@ function unauthenticated(code: string, cause?: unknown): AtpError {
 
 function forbidden(code: string): AtpError {
   return new AtpError("FORBIDDEN", code);
-}
-
-function isPrintableBounded(value: string, max: number): boolean {
-  return value.length > 0 && value.length <= max && /^[\x21-\x7e](?:[\x20-\x7e]*[\x21-\x7e])?$/.test(value);
 }
 
 function mapJoseError(error: unknown): AtpError {
@@ -121,7 +119,7 @@ function clientIdOf(payload: JWTPayload): string {
   if (clientId !== undefined && azp !== undefined && clientId !== azp) throw unauthenticated("TOKEN_CLIENT_AMBIGUOUS");
   const value = clientId ?? azp;
   if (value === undefined) throw unauthenticated("TOKEN_CLIENT_MISSING");
-  if (!isPrintableBounded(value, 255)) throw unauthenticated("TOKEN_CLIENT_MALFORMED");
+  if (!isCallerIdentity(value)) throw unauthenticated("TOKEN_CLIENT_MALFORMED");
   return value;
 }
 
@@ -130,6 +128,7 @@ export function createJwtTokenVerifier(options: JwtTokenVerifierOptions): TokenV
     throw new Error("createJwtTokenVerifier: exactly one of jwksUrl or jwks is required");
   }
   if (options.algorithms.length === 0) throw new Error("createJwtTokenVerifier: at least one algorithm is required");
+  if (!isCallerIdentity(options.issuer)) throw new Error("createJwtTokenVerifier: issuer is outside the caller-identity grammar");
   let keys: JWTVerifyGetKey;
   if (options.jwks !== undefined) {
     keys = options.jwks;
@@ -178,8 +177,10 @@ export function createJwtTokenVerifier(options: JwtTokenVerifierOptions): TokenV
       if (typeof exp !== "number" || !Number.isSafeInteger(exp)) throw unauthenticated("TOKEN_EXPIRY_INVALID");
       if (exp - nowSec > maxLifetimeSec) throw unauthenticated("TOKEN_LIFETIME_EXCESSIVE");
       if (iat !== undefined && (typeof iat !== "number" || iat > nowSec + tolerance)) throw unauthenticated("TOKEN_ISSUED_AT_INVALID");
-      if (typeof sub !== "string" || !isPrintableBounded(sub, MAX_SUBJECT_LENGTH)) throw unauthenticated("TOKEN_SUBJECT_INVALID");
-      if (iss !== options.issuer) throw unauthenticated("TOKEN_ISSUER_INVALID");
+      // One caller-identity grammar (src/core/references.ts): a subject the
+      // backend adapter could not assert is denied here, before any tool runs.
+      if (!isCallerIdentity(sub)) throw unauthenticated("TOKEN_SUBJECT_INVALID");
+      if (iss !== options.issuer || !isCallerIdentity(iss)) throw unauthenticated("TOKEN_ISSUER_INVALID");
 
       const clientId = clientIdOf(payload);
       const scopes = parseScopes(payload);

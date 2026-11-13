@@ -37,8 +37,8 @@ All checks run in [`src/auth/jwt-verifier.ts`](../../src/auth/jwt-verifier.ts) u
 | Audience / resource | `aud` must be the canonical resource URL (single trailing-slash spelling also accepted); anything else is another audience | `TOKEN_AUDIENCE_INVALID` | same |
 | Time | `exp` and `sub` required; 30 s clock tolerance; `nbf` and `iat` checked; lifetime (`exp - now`) at most 24 h | `TOKEN_EXPIRED`, `TOKEN_NOT_YET_VALID`, `TOKEN_ISSUED_AT_INVALID`, `TOKEN_LIFETIME_EXCESSIVE` | same |
 | Token type | `typ` absent, `at+jwt`, `application/at+jwt` or `jwt`; ID and logout tokens refused | `TOKEN_TYPE_INVALID` | same |
-| Subject | Printable, 1-255 characters | `TOKEN_SUBJECT_INVALID` | same |
-| Client | `client_id` or `azp` required; two different values are ambiguous | `TOKEN_CLIENT_MISSING`, `TOKEN_CLIENT_MALFORMED`, `TOKEN_CLIENT_AMBIGUOUS` | same |
+| Subject | Visible ASCII without spaces, 1-255 characters (`CALLER_IDENTITY_PATTERN`, shared with the backend adapter's caller pre-flight) | `TOKEN_SUBJECT_INVALID` | `tests/security/auth-denial.test.ts`, `tests/security/auth-identity-grammar.test.ts` |
+| Client | `client_id` or `azp` required; two different values are ambiguous; same grammar as the subject | `TOKEN_CLIENT_MISSING`, `TOKEN_CLIENT_MALFORMED`, `TOKEN_CLIENT_AMBIGUOUS` | same, and `tests/security/auth-identity-grammar.test.ts` (`TOKEN_CLIENT_MALFORMED`) |
 | Scopes | `scope` (space-delimited) xor `scp` (array); at most 64 entries; strict token grammar | `TOKEN_SCOPE_AMBIGUOUS`, `TOKEN_SCOPE_MALFORMED` | same |
 | Client registry | The client id must be in `ATP_MCP_CLIENTS`; the **application** (`sinera` / `dashboard`) comes only from there. Authentic token from an unregistered client: HTTP 403. | `CLIENT_NOT_REGISTERED` (403) | `auth-denial.test.ts`, `tests/contracts/http-surface.test.ts` |
 | Scope floor | Token must carry at least one of `atp:read`, `atp:preflight`, `atp:execute` | `SCOPE_INSUFFICIENT` (403, `insufficient_scope` challenge) | `auth-denial.test.ts` |
@@ -47,7 +47,7 @@ All checks run in [`src/auth/jwt-verifier.ts`](../../src/auth/jwt-verifier.ts) u
 | Key-set outage | Not a bad token: HTTP 503 without a challenge, nothing dispatched | `AUTH_UNAVAILABLE` | `tests/contracts/http-surface.test.ts` |
 | No token passthrough | The verified caller reaches the SDK as an opaque handle; the raw bearer is stripped from the forwarded request; the backend adapter sends only its own service credential | | `tests/security/auth-handoff.test.ts`, `tests/security/egress-backend.test.ts` |
 
-Coverage notes: `TOKEN_KEY_UNKNOWN`, `TOKEN_SCOPE_MALFORMED` and `TOKEN_CLIENT_MALFORMED` are implemented but have no dedicated test case; the JWKS timeout, cooldown and cache values are implemented but not asserted; JWKS fetching against a real authorization server was never exercised (tests inject a key resolver). Validation against a real issuer is `UNVERIFIED`.
+Coverage notes: `TOKEN_KEY_UNKNOWN` and `TOKEN_SCOPE_MALFORMED` are implemented but have no dedicated test case; the JWKS timeout, cooldown and cache values are implemented but not asserted; JWKS fetching against a real authorization server was never exercised (tests inject a key resolver). Validation against a real issuer is `UNVERIFIED`.
 
 The checks below remain design requirements for the layers outside this repository (B-F above):
 

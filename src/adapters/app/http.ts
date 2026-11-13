@@ -29,19 +29,26 @@
  *
  * | failure                                         | read methods                                   | jobs/execute                                       |
  * | ----------------------------------------------- | ---------------------------------------------- | -------------------------------------------------- |
- * | invalid ref / caller (before any I/O)           | INVALID_INPUT *_INVALID                        | same (provably not sent)                           |
- * | caller signal already aborted (before fetch)    | DEPENDENCY_UNAVAILABLE BACKEND_REQUEST_ABORTED (retrySafe) | DEPENDENCY_UNAVAILABLE EXECUTION_NOT_SENT |
+ * | invalid ref / request id (before any I/O)       | INVALID_INPUT *_INVALID                        | INVALID_INPUT JOB_REF_INVALID / REQUEST_ID_INVALID (pre-send) |
+ * | caller assertion outside CALLER_IDENTITY_PATTERN | DEPENDENCY_UNAVAILABLE CALLER_ASSERTION_INVALID | same (pre-send)                                    |
+ * | caller signal already aborted (before fetch)    | DEPENDENCY_UNAVAILABLE BACKEND_REQUEST_ABORTED (retrySafe) | DEPENDENCY_UNAVAILABLE EXECUTION_NOT_SENT (pre-send) |
  * | timeout                                         | DEPENDENCY_UNAVAILABLE BACKEND_TIMEOUT (retrySafe) | RECONCILIATION_REQUIRED EXECUTION_OUTCOME_UNKNOWN |
  * | abort after fetch was invoked                   | DEPENDENCY_UNAVAILABLE BACKEND_REQUEST_ABORTED (retrySafe) | RECONCILIATION_REQUIRED EXECUTION_OUTCOME_UNKNOWN |
  * | network error / redirect / foreign origin       | DEPENDENCY_UNAVAILABLE BACKEND_UNREACHABLE / BACKEND_RESPONSE_INVALID (retrySafe) | RECONCILIATION_REQUIRED EXECUTION_OUTCOME_UNKNOWN |
  * | wrong content-type / oversized / non-JSON / schema violation / non-envelope error | DEPENDENCY_UNAVAILABLE BACKEND_RESPONSE_INVALID (retrySafe) | RECONCILIATION_REQUIRED EXECUTION_OUTCOME_UNKNOWN |
  * | echoed jobRef/sessionRef differs (confused deputy) | DEPENDENCY_UNAVAILABLE BACKEND_REFERENCE_MISMATCH (not retrySafe) | RECONCILIATION_REQUIRED EXECUTION_OUTCOME_UNKNOWN |
  *
+ * "(pre-send)" rows use PRE_SEND_REASON_CODES (src/core/errors.ts, built with
+ * preSendError) and are raised only before fetch is invoked; the tool layer
+ * reports them on jobs/execute as their own category (provably not sent,
+ * retrySafe: false) instead of RECONCILIATION_REQUIRED. No other path in this
+ * module uses those codes (tests/integration/backend-presend.test.ts).
+ *
  * The service token lives only in this module's closure: it is not a property
  * of the returned object and is never placed in an error or diagnostic.
  */
 import { randomUUID } from "node:crypto";
-import { AtpError } from "../../core/errors.ts";
+import { AtpError, preSendError } from "../../core/errors.ts";
 import { APPLICATIONS } from "../../core/types.ts";
 import type { ApplicationBackend, BackendCallOptions } from "../../core/ports.ts";
 import { isCorrelationId } from "../../core/references.ts";
@@ -307,7 +314,7 @@ export function createHttpApplicationBackend(options: HttpApplicationBackendOpti
     const requestId = isCorrelationId(options?.correlationId) ? options.correlationId : randomUUID();
     if (signal?.aborted === true) {
       throw mode === "execute"
-        ? new AtpError("DEPENDENCY_UNAVAILABLE", "EXECUTION_NOT_SENT", { retrySafe: false, internalDetail: `${APP} aborted before send` })
+        ? preSendError("EXECUTION_NOT_SENT", { internalDetail: `${APP} aborted before send` })
         : new AtpError("DEPENDENCY_UNAVAILABLE", "BACKEND_REQUEST_ABORTED", { retrySafe: true, internalDetail: `${APP} aborted before send` });
     }
     const url = new URL(OPERATION_PATHS[operation], origin);
@@ -386,13 +393,13 @@ export function createHttpApplicationBackend(options: HttpApplicationBackendOpti
   function preflightCaller(caller: CallerAssertion): { issuer: string; subject: string; clientId: string } {
     const copied = copyCaller(caller);
     if (copied === undefined) {
-      throw new AtpError("DEPENDENCY_UNAVAILABLE", "CALLER_ASSERTION_INVALID", { retrySafe: false });
+      throw preSendError("CALLER_ASSERTION_INVALID");
     }
     return copied;
   }
 
   function requireJobRef(jobRef: unknown): string {
-    if (!isJobRef(jobRef)) throw new AtpError("INVALID_INPUT", "JOB_REF_INVALID");
+    if (!isJobRef(jobRef)) throw preSendError("JOB_REF_INVALID");
     return jobRef;
   }
 
@@ -452,7 +459,7 @@ export function createHttpApplicationBackend(options: HttpApplicationBackendOpti
       const jobRef: unknown = typeof request === "object" && request !== null ? request.jobRef : undefined;
       const requestId: unknown = typeof request === "object" && request !== null ? request.requestId : undefined;
       const ref = requireJobRef(jobRef);
-      if (!isRequestId(requestId)) throw new AtpError("INVALID_INPUT", "REQUEST_ID_INVALID");
+      if (!isRequestId(requestId)) throw preSendError("REQUEST_ID_INVALID");
       const body = JSON.stringify({ caller: preflightCaller(caller), jobRef: ref, requestId });
       const payload = await exchange("requestAuthorizedExecution", body, "execute", options);
       const parsed = JobObservationSchema.safeParse(payload);

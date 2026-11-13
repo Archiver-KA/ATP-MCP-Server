@@ -10,7 +10,7 @@ Source of truth: [`src/config.ts`](../../src/config.ts) (`loadConfig`), with pla
 
 - Every variable has the prefix `ATP_MCP_`. Values are trimmed; an empty value counts as unset.
 - Validation is fail-closed at startup. An invalid or contradictory value stops the process with an error that names the variable and **never echoes the value** (values can be credentials).
-- The startup log line `startup_config` is a redacted summary: secrets appear only as presence or `[REDACTED]`, URLs that may carry keys only by origin.
+- The startup log line `startup_config` is a redacted summary: secrets appear only as presence or `[REDACTED]`; the RPC URL appears only as `rpcConfigured: true` (providers embed keys in the hostname as well as the path); backend URLs, which must be bare origins, appear by origin.
 - Gates default OFF. An empty client registry denies every token.
 
 ## Variables
@@ -20,14 +20,14 @@ Source of truth: [`src/config.ts`](../../src/config.ts) (`loadConfig`), with pla
 | Variable | Required | Default | Validation | Effect |
 | --- | --- | --- | --- | --- |
 | `ATP_MCP_RESOURCE_URL` | **yes** | none | Absolute URL; https (http only for `localhost`, `127.0.0.1`, `[::1]`); no userinfo, query or fragment; path must not contain `/.well-known/` or be `/healthz`; trailing slash removed | Canonical identity of the MCP endpoint: the path the endpoint is served on, the RFC 9728 `resource`, and the **required token audience**. |
-| `ATP_MCP_AUTH_ISSUER` | **yes** | none | https URL, no userinfo, query or fragment; kept exactly as written | Exact `iss` a token must carry; advertised as the authorization server in the metadata. |
+| `ATP_MCP_AUTH_ISSUER` | **yes** | none | https URL, no userinfo, query or fragment; at most 255 visible ASCII characters without spaces (the caller-identity grammar forwarded to backends); kept exactly as written | Exact `iss` a token must carry; advertised as the authorization server in the metadata. |
 | `ATP_MCP_AUTH_JWKS_URL` | **yes** | none | https URL, no userinfo or fragment | The only place signing keys are fetched from (3 s timeout, 30 s cooldown, 10 min cache; `jku`/`x5u` never followed). |
 | `ATP_MCP_AUTH_ALGORITHMS` | no | `ES256,RS256,EdDSA` | Comma list drawn from `ES256, ES384, ES512, RS256, RS384, RS512, PS256, PS384, PS512, EdDSA, Ed25519`; duplicates removed; anything else (including HS*, `none`) is an error | Algorithms accepted for token signatures. |
 | `ATP_MCP_CLIENTS` | no | empty | JSON object `{ "<clientId>": { "application": "sinera" \| "dashboard" } }`; client id 1-255 characters of `A-Za-z0-9._:@-/`; no extra keys | Registry of verified OAuth client ids and the application each belongs to. **Empty or absent: every token is denied.** |
 | `ATP_MCP_ALLOWED_HOSTS` | no | host (with port) of `RESOURCE_URL` | Comma list of lowercase `hostname` or `hostname:port` (IPv6 in brackets) | Accepted `Host` header values (DNS-rebinding guard). An entry without a port matches any port. |
 | `ATP_MCP_ALLOWED_ORIGINS` | no | none (no CORS) | Comma list of exact origins `scheme://host[:port]`; https, or http for loopback; no path, wildcard or trailing characters | Browser origins allowed to call the endpoint. A request with another `Origin` is rejected; none present means a non-browser client. |
 | `ATP_MCP_MAX_BODY_BYTES` | no | `65536` | Integer 1024-1048576 (hard cap) | Maximum request body, counted while reading. |
-| `ATP_MCP_RPC_URL` | **yes** | none | https URL (no http, not even loopback); no userinfo or fragment | Chain JSON-RPC endpoint for the read-only reader. **Secret** if the provider key is in the path. |
+| `ATP_MCP_RPC_URL` | **yes** | none | https URL (no http, not even loopback); no userinfo or fragment | Chain JSON-RPC endpoint for the read-only reader. **Secret** if the provider key is in the hostname or path; never logged (only `rpcConfigured`). |
 | `ATP_MCP_SINERA_BACKEND_URL` | pair | unset | https URL, no userinfo, query or fragment; must be an origin without a path (rejected at startup by name) | Origin of the Sinera backend that implements the [adapter API](application-adapter-api.md). Unset: Sinera tools answer `BLOCKED_INTEGRATION`. |
 | `ATP_MCP_SINERA_BACKEND_TOKEN` | pair | unset | 32-4096 printable non-space characters; required iff the URL is set | Per-application service credential sent as `Authorization: Bearer` to that backend only. **Secret.** |
 | `ATP_MCP_DASHBOARD_BACKEND_URL` | pair | unset | as above | Same for Dashboard. No Dashboard backend implements the contract today. |

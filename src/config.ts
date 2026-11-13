@@ -9,6 +9,7 @@
  */
 import { z } from "zod";
 import { APPLICATIONS, type Application } from "./core/types.ts";
+import { isCallerIdentity, MAX_CALLER_IDENTITY_LENGTH } from "./core/references.ts";
 
 const PREFIX = "ATP_MCP_";
 
@@ -202,6 +203,7 @@ function algorithms(env: Env): JwsAlgorithm[] {
   return [...new Set(parseWith("AUTH_ALGORITHMS", schema, values))];
 }
 
+/** A subset of CALLER_IDENTITY_PATTERN (src/core/references.ts), same 255 bound. */
 const CLIENT_ID = /^[A-Za-z0-9._:@\-/]{1,255}$/;
 const clientsSchema = z.record(
   z.string().regex(CLIENT_ID, { error: "client ids must be 1-255 URL-safe characters" }),
@@ -264,6 +266,11 @@ export function loadConfig(env: Env): AppConfig {
   if (issuerUrl.search !== "") throw new ConfigError("AUTH_ISSUER", "must not contain a query string");
   // The issuer is compared as an exact string against `iss`; keep the operator's spelling.
   const issuer = required(env, "AUTH_ISSUER");
+  // `iss` is forwarded to the backend as the caller's issuer: it must satisfy
+  // the one caller-identity grammar, or no verified caller could use a backend tool.
+  if (!isCallerIdentity(issuer)) {
+    throw new ConfigError("AUTH_ISSUER", `must be at most ${MAX_CALLER_IDENTITY_LENGTH} visible ASCII characters without spaces`);
+  }
   const jwksUrl = httpsUrl("AUTH_JWKS_URL", required(env, "AUTH_JWKS_URL"));
   const rpcUrl = httpsUrl("RPC_URL", required(env, "RPC_URL"));
 
@@ -319,7 +326,10 @@ export function loadConfig(env: Env): AppConfig {
 
 /**
  * Redacted, log-safe summary for the startup event. Secrets (tokens, salt)
- * are reported only as presence; credential-bearing URLs (RPC) only by origin.
+ * are reported only as presence. The RPC URL is reported only as configured:
+ * providers embed API keys in the hostname as well as the path. Backend
+ * entries keep their bare origin (config refuses a path, query or userinfo
+ * there), which operators need to see which backend a deployment calls.
  */
 export function describeConfig(config: AppConfig): Record<string, unknown> {
   const backend = (entry: BackendConfig | null) =>
@@ -333,7 +343,8 @@ export function describeConfig(config: AppConfig): Record<string, unknown> {
     allowedHosts: [...config.http.allowedHosts],
     allowedOrigins: [...config.http.allowedOrigins],
     maxBodyBytes: config.http.maxBodyBytes,
-    rpcOrigin: config.rpcUrl.origin,
+    // ATP_MCP_RPC_URL is required (loadConfig refuses to start without it); never its host or path.
+    rpcConfigured: true,
     backends: { sinera: backend(config.backends.sinera), dashboard: backend(config.backends.dashboard) },
     preflightEnabledApps: [...config.preflightEnabledApps],
     executionEnabledApps: [...config.executionEnabledApps],

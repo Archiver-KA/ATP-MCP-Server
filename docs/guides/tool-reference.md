@@ -123,6 +123,8 @@ The tool accepts **no** amount, payee, wallet, token, transaction data or signat
 
 **Errors.** `BLOCKED_POLICY / EXECUTION_DISABLED` (gate off; zero backend calls), `FORBIDDEN`, `BLOCKED_INTEGRATION`, `BLOCKED_AUTHORITY`, `BLOCKED_POLICY`, `INVALID_INPUT` (including `REQUEST_ID_REUSED`), `STALE_STATE`, `RATE_LIMITED`, and above all **`RECONCILIATION_REQUIRED`**: any timeout, abort, network error, 5xx, invalid or mismatching backend answer after the request may have left the server is `RECONCILIATION_REQUIRED / EXECUTION_OUTCOME_UNKNOWN` with `retrySafe: false`. It is never "no effect".
 
+**Provably not sent vs. outcome unknown.** A failure the adapter raises before it invokes `fetch` (the `PRE_SEND_REASON_CODES` in [`src/core/errors.ts`](../../src/core/errors.ts): `DEPENDENCY_UNAVAILABLE / EXECUTION_NOT_SENT` for a call cancelled before dispatch, `DEPENDENCY_UNAVAILABLE / CALLER_ASSERTION_INVALID`, `INVALID_INPUT / JOB_REF_INVALID` or `REQUEST_ID_INVALID`) keeps its own category, still with `retrySafe: false`: nothing reached the backend. Every other `DEPENDENCY_UNAVAILABLE` and every unclassified failure on this path is `RECONCILIATION_REQUIRED`.
+
 **What a caller does on `RECONCILIATION_REQUIRED`.** Do not send the request again as if nothing happened. Read `atp_get_execution_attempt` / `atp_get_execution_result` for the same `jobRef`, and escalate to the application owner; only the backend can establish `NO_EFFECT` and decide that a retry is safe.
 
 **Does prove.** That the backend returned this observation.
@@ -151,7 +153,7 @@ A chain failure never fails the whole call and never upgrades a ledger claim.
 
 **Errors.** As for `atp_get_execution_attempt`.
 
-**Does prove.** With `ATOM_OBSERVED`, the Atom's recorded state at the evidence block. Even then it says nothing about settlement beyond the Atom's own `state` and `terminalOutcome`.
+**Does prove.** With `ATOM_OBSERVED`, the Atom's recorded state at the evidence block. Even then it says nothing about settlement beyond the Atom's own `state` and `terminalOutcome`. `ATOM_OBSERVED` proves that the Atom the ledger named exists at the finalized block, not that this job's transaction created it.
 **Does not prove.** That a ledger `CONFIRMED` without `ATOM_OBSERVED` is real; that `SUBMITTED` is finalized; that ATP `AtomState` `FINALIZED` and chain finality are the same thing.
 
 ## Error result reference

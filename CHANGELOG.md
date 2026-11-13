@@ -23,6 +23,15 @@ Not released, not deployed. The package is `private`.
 - **Deployment plan**: `deploy/Dockerfile` and `deploy/DEPLOYMENT.md` (Node 22 container; no deployment exists).
 - **Documentation**: all documents aligned to the code; new user guides under `docs/guides/`; threat model mapped to tests; negative-test matrix with status and evidence; release-gate statuses; source register with inspected revisions and pinned versions.
 
+### Fixed (independent security review, before release)
+
+- **One caller-identity grammar** (`CALLER_IDENTITY_PATTERN` in `src/core/references.ts`: visible ASCII without spaces, 1-255): the token verifier denies a `sub` or client id outside it (`TOKEN_SUBJECT_INVALID` / `TOKEN_CLIENT_MALFORMED`, 401, zero downstream calls), `ATP_MCP_AUTH_ISSUER` must satisfy it, and the backend adapter's caller pre-flight and the OpenAPI `CallerAssertion` use the same pattern (previously the verifier accepted inner spaces and the adapter allowed up to 512).
+- **Provably-not-sent vs. outcome unknown**: `atp_request_authorized_execution` reports adapter failures raised before `fetch` (`PRE_SEND_REASON_CODES`: `EXECUTION_NOT_SENT`, `CALLER_ASSERTION_INVALID`, `JOB_REF_INVALID`, `REQUEST_ID_INVALID`) as their own category instead of `RECONCILIATION_REQUIRED`; never retry-safe. Every other failure on that path is still `RECONCILIATION_REQUIRED`.
+- **Node entry tested as run**: `createNodeServer` in `src/main.ts` is the one server construction used by `main()` and the Node-entry tests; a raw-socket test proves duplicate `Authorization` headers are refused (`AUTHORIZATION_HEADER_MULTIPLE`). A duplicate `Host` fails closed with the SDK adapter's bare 500 (no hardened headers or audit line).
+- **Startup log**: `startup_config` reports `rpcConfigured` instead of the RPC origin (providers embed keys in hostnames).
+- **Examples**: `examples/cross-tenant-denial.json` shows the real `REFERENCE_NOT_ACCESSIBLE` code (exported from `src/core/errors.ts`) instead of a test-only code.
+- **Documentation**: security-model limitations for number-pinned chain reads, existence-only `ATOM_OBSERVED`, and permissive `typ` / multi-audience token acceptance.
+
 ### Not done / outstanding
 
 - No live chain read (the sandbox could not reach any BSC testnet RPC); no testnet execution.

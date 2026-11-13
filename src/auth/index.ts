@@ -1,4 +1,4 @@
-export { createJwtTokenVerifier, MAX_TOKEN_LENGTH, type JwtTokenVerifierOptions, type TokenVerifier } from "./jwt-verifier.ts";
+export { CALLER_IDENTITY_PATTERN, createJwtTokenVerifier, MAX_TOKEN_LENGTH, type JwtTokenVerifierOptions, type TokenVerifier } from "./jwt-verifier.ts";
 export { extractBearer, resourceMetadataUrl, wwwAuthenticate, type BearerExtraction, type ChallengeKind } from "./bearer.ts";
 export {
   buildProtectedResourceMetadata,

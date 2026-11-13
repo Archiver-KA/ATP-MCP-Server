@@ -5,7 +5,7 @@
  * it can become part of a result.
  */
 import * as z from "zod";
-import { AtpError, isAtpError } from "../core/errors.ts";
+import { AtpError, isAtpError, isPreSendFailure } from "../core/errors.ts";
 import type { AtomObservation, JobObservation, SessionObservation } from "../core/types.ts";
 import { assertAtomLocatorPinned, assertSessionChainPinned } from "../policy/deployment.ts";
 import type { ToolName } from "../policy/tool-policy.ts";
@@ -67,17 +67,26 @@ function validJob(value: JobObservation, jobRef: string) {
 }
 
 /**
- * Execute-path failure mapping. Once the backend may have been reached, an
- * unknown outcome is never "no effect": non-AtpError throwables and
- * DEPENDENCY_UNAVAILABLE become RECONCILIATION_REQUIRED. Other AtpErrors keep
- * their category and reason code. Nothing on this path is ever retry-safe.
+ * Execute-path failure mapping. Nothing on this path is ever retry-safe.
+ *  - A pre-send failure (isPreSendFailure: a PRE_SEND_REASON_CODES code with
+ *    its bound category, which adapters use only when fetch was never
+ *    invoked) is provably not sent: it keeps its real category and code.
+ *  - Once the backend may have been reached, an unknown outcome is never
+ *    "no effect": every other DEPENDENCY_UNAVAILABLE and every non-AtpError
+ *    throwable becomes RECONCILIATION_REQUIRED / EXECUTION_OUTCOME_UNKNOWN.
+ *  - Other AtpErrors (definitive backend rejections) keep category and code.
  */
 export function mapExecuteFailure(thrown: unknown): AtpError {
+  if (isPreSendFailure(thrown)) return notRetrySafe(thrown);
   if (!isAtpError(thrown) || thrown.category === "DEPENDENCY_UNAVAILABLE") {
     return new AtpError("RECONCILIATION_REQUIRED", "EXECUTION_OUTCOME_UNKNOWN");
   }
-  if (!thrown.retrySafe) return thrown;
-  return new AtpError(thrown.category, thrown.reasonCode, thrown.internalDetail === undefined ? {} : { internalDetail: thrown.internalDetail });
+  return notRetrySafe(thrown);
+}
+
+function notRetrySafe(error: AtpError): AtpError {
+  if (!error.retrySafe) return error;
+  return new AtpError(error.category, error.reasonCode, error.internalDetail === undefined ? {} : { internalDetail: error.internalDetail });
 }
 
 export const TOOL_IMPLEMENTATIONS = {

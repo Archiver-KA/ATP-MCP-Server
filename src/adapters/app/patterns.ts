@@ -18,5 +18,9 @@ export {
 
 /** RFC 3339 date-time with mandatory offset. Calendar validity is checked separately. */
 export const RFC3339_PATTERN = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/;
-/** Inbound caller assertion fields (issuer URL, subject, client id) — printable ASCII only, bounded. */
-export const CALLER_FIELD_PATTERN = /^[\x21-\x7e]{1,512}$/;
+/**
+ * Inbound caller assertion fields (issuer URL, subject, client id): the very
+ * same RegExp the token verifier applies (src/core/references.ts
+ * CALLER_IDENTITY_PATTERN), so a verified caller always passes this pre-flight.
+ */
+export { CALLER_IDENTITY_PATTERN as CALLER_FIELD_PATTERN } from "../../core/references.ts";

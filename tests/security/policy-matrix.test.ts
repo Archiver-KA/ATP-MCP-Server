@@ -5,7 +5,7 @@
  * NEGATIVE_TEST_MATRIX rows: AUTH-02, TEN-01, TEN-02, APP-01, APP-02, OPS-01, COM-01, MCP-03.
  */
 import { describe, expect, it } from "vitest";
-import { AtpError } from "../../src/core/errors.ts";
+import { AtpError, REFERENCE_NOT_ACCESSIBLE } from "../../src/core/errors.ts";
 import { APPLICATIONS, SCOPES } from "../../src/core/types.ts";
 import type { Application } from "../../src/core/types.ts";
 import { TOOL_NAMES, TOOL_POLICIES } from "../../src/policy/index.ts";
@@ -106,12 +106,12 @@ describe("NEGATIVE_TEST_MATRIX rows", () => {
   it("TEN-01: cross-tenant job lookup — backend FORBIDDEN passes through without detail", async () => {
     const harness = createHarness();
     harness.sinera.getExecutionAttemptBehaviour = async () => {
-      throw new AtpError("FORBIDDEN", "REFERENCE_NOT_VISIBLE", { internalDetail: "job belongs to tenant t-999 owner 0xabc" });
+      throw new AtpError("FORBIDDEN", REFERENCE_NOT_ACCESSIBLE, { internalDetail: "job belongs to tenant t-999 owner 0xabc" });
     };
     const result = await callOnce(harness.deps, toolRequest(caller("sinera")), "atp_get_execution_attempt", { jobRef: JOB_REF });
     expect(errorOf(result)).toEqual({
       category: "FORBIDDEN",
-      reasonCode: "REFERENCE_NOT_VISIBLE",
+      reasonCode: REFERENCE_NOT_ACCESSIBLE,
       retrySafe: false,
       correlationId: "corr-synthetic-0001",
     });

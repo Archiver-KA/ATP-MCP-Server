@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { AtpError } from "../../src/core/errors.ts";
+import { AtpError, PRE_SEND_FAILURES, PRE_SEND_REASON_CODES, REFERENCE_NOT_ACCESSIBLE } from "../../src/core/errors.ts";
 import { SCOPES } from "../../src/core/types.ts";
 import type { JobObservation } from "../../src/core/types.ts";
 import { TOOL_NAMES, TOOL_POLICIES } from "../../src/policy/index.ts";
@@ -179,9 +179,9 @@ describe("atp_get_delegation_session", () => {
   it("backend FORBIDDEN (unowned/nonexistent ref) passes through, zero chain calls", async () => {
     const h = createHarness();
     h.sinera.resolveSessionBehaviour = async () => {
-      throw new AtpError("FORBIDDEN", "REFERENCE_NOT_VISIBLE");
+      throw new AtpError("FORBIDDEN", REFERENCE_NOT_ACCESSIBLE);
     };
-    expect(errorOf(await call(h, "atp_get_delegation_session"))).toMatchObject({ category: "FORBIDDEN", reasonCode: "REFERENCE_NOT_VISIBLE" });
+    expect(errorOf(await call(h, "atp_get_delegation_session"))).toMatchObject({ category: "FORBIDDEN", reasonCode: REFERENCE_NOT_ACCESSIBLE });
     expect(h.chain.calls).toHaveLength(0);
   });
 
@@ -240,6 +240,19 @@ describe("atp_request_authorized_execution", () => {
     });
   }
 
+  for (const reasonCode of PRE_SEND_REASON_CODES) {
+    it(`a provably-not-sent ${reasonCode} keeps its real category (not RECONCILIATION_REQUIRED), never retry-safe`, async () => {
+      const h = openHarness();
+      const category = PRE_SEND_FAILURES[reasonCode];
+      h.sinera.requestExecutionBehaviour = async () => {
+        throw new AtpError(category, reasonCode, { retrySafe: true, internalDetail: "aborted before send" });
+      };
+      const result = await call(h, "atp_request_authorized_execution");
+      expect(errorOf(result)).toEqual({ category, reasonCode, retrySafe: false, correlationId: CORRELATION_ID });
+      expect(JSON.stringify(result)).not.toContain("aborted before send");
+    });
+  }
+
   it("forwards exactly {jobRef, requestId} and a {issuer, subject, clientId} assertion", async () => {
     const h = openHarness();
     await call(h, "atp_request_authorized_execution");
@@ -257,12 +270,12 @@ describe("atp_request_authorized_execution", () => {
   it("backend FORBIDDEN passes through unchanged with no detail leakage", async () => {
     const h = openHarness();
     h.sinera.requestExecutionBehaviour = async () => {
-      throw new AtpError("FORBIDDEN", "REFERENCE_NOT_VISIBLE", { internalDetail: "owner=tenant-42 lease=L-SECRET" });
+      throw new AtpError("FORBIDDEN", REFERENCE_NOT_ACCESSIBLE, { internalDetail: "owner=tenant-42 lease=L-SECRET" });
     };
     const result = await call(h, "atp_request_authorized_execution");
     expect(errorOf(result)).toEqual({
       category: "FORBIDDEN",
-      reasonCode: "REFERENCE_NOT_VISIBLE",
+      reasonCode: REFERENCE_NOT_ACCESSIBLE,
       retrySafe: false,
       correlationId: CORRELATION_ID,
     });

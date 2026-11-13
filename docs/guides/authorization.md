@@ -40,8 +40,8 @@ The server validates every request's bearer token itself ([`src/auth/jwt-verifie
 | Issuer | `iss` equals `ATP_MCP_AUTH_ISSUER` exactly (a trailing-slash difference fails). |
 | Audience | `aud` contains the resource URL (`ATP_MCP_RESOURCE_URL`, canonical form without trailing slash; the single-trailing-slash spelling is also accepted). The token must have been requested with the resource indicator (RFC 8707). Other audiences, prefixes and missing `aud` fail. |
 | Time | `exp` and `sub` required; clock tolerance 30 s; `nbf` and `iat` checked; `exp` at most 24 hours ahead. |
-| Subject | `sub`, printable, 1-255 characters. |
-| Client | `client_id` (or `azp`); if both are present they must be equal. The id must be a key of `ATP_MCP_CLIENTS`. |
+| Subject | `sub`, visible ASCII without spaces, 1-255 characters (`TOKEN_SUBJECT_INVALID` otherwise). This is the same grammar (`CALLER_IDENTITY_PATTERN`, [`src/core/references.ts`](../../src/core/references.ts)) the backend adapter requires for the forwarded caller assertion, so a verified caller can always reach a backend tool. |
+| Client | `client_id` (or `azp`); if both are present they must be equal; same grammar as the subject (`TOKEN_CLIENT_MALFORMED` otherwise). The id must be a key of `ATP_MCP_CLIENTS`. |
 | Scopes | `scope` (space-delimited string) **or** `scp` (array), not both; at most 64 entries. At least one of `atp:read`, `atp:preflight`, `atp:execute` must be present to use the resource at all. |
 
 Not accepted: a token in the URL query (`access_token`, `token`, `bearer`), a second `Authorization` header, any scheme other than `Bearer`.
@@ -79,4 +79,4 @@ Per-tool denials (wrong scope for a particular tool, gate off, no backend) are *
 
 ## Evidence
 
-Every row above is exercised by committed tests, locally: [`tests/security/auth-denial.test.ts`](../../tests/security/auth-denial.test.ts), [`tests/security/policy-table.test.ts`](../../tests/security/policy-table.test.ts), [`tests/security/policy-matrix.test.ts`](../../tests/security/policy-matrix.test.ts), [`tests/contracts/http-surface.test.ts`](../../tests/contracts/http-surface.test.ts). Exceptions: `TOKEN_KEY_UNKNOWN`, `TOKEN_SCOPE_MALFORMED` and `TOKEN_CLIENT_MALFORMED` have no dedicated test. Tokens in tests are minted with a locally generated ES256 key and an injected key set; interaction with a real authorization server is `UNVERIFIED`. Details: [docs/security/AUTHORITY.md](../security/AUTHORITY.md).
+Every row above is exercised by committed tests, locally: [`tests/security/auth-denial.test.ts`](../../tests/security/auth-denial.test.ts), [`tests/security/policy-table.test.ts`](../../tests/security/policy-table.test.ts), [`tests/security/policy-matrix.test.ts`](../../tests/security/policy-matrix.test.ts), [`tests/contracts/http-surface.test.ts`](../../tests/contracts/http-surface.test.ts). Exceptions: `TOKEN_KEY_UNKNOWN` and `TOKEN_SCOPE_MALFORMED` have no dedicated test. Tokens in tests are minted with a locally generated ES256 key and an injected key set; interaction with a real authorization server is `UNVERIFIED`. Details: [docs/security/AUTHORITY.md](../security/AUTHORITY.md).

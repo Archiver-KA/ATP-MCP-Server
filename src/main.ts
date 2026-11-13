@@ -162,11 +162,11 @@ export function createNodeListener(app: AtpMcpApp, maxBodyBytes: number): Reques
   };
 }
 
-export async function main(env: Record<string, string | undefined> = process.env): Promise<Server> {
-  const config = loadConfig(env);
-  const app = buildApp(config);
-  process.stdout.write(`${JSON.stringify({ event: "startup_config", config: describeConfig(config) })}\n`);
-
+/**
+ * The `node:http` server main() listens with (exported so the Node-entry tests
+ * exercise exactly these options, not a look-alike). Not yet listening.
+ */
+export function createNodeServer(app: AtpMcpApp, config: Pick<AppConfig, "http">): Server {
   const server = createServer(
     {
       // Without this Node silently DROPS duplicate Authorization/Host headers
@@ -180,6 +180,15 @@ export async function main(env: Record<string, string | undefined> = process.env
     createNodeListener(app, config.http.maxBodyBytes),
   );
   server.maxRequestsPerSocket = 1_000;
+  return server;
+}
+
+export async function main(env: Record<string, string | undefined> = process.env): Promise<Server> {
+  const config = loadConfig(env);
+  const app = buildApp(config);
+  process.stdout.write(`${JSON.stringify({ event: "startup_config", config: describeConfig(config) })}\n`);
+
+  const server = createNodeServer(app, config);
 
   let stopping = false;
   const shutdown = () => {

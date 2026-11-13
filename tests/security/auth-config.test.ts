@@ -109,4 +109,22 @@ describe("loadConfig", () => {
     expect(described).not.toContain(RPC_KEY);
     expect(described).toContain('"executionEnabledApps":["sinera"]');
   });
+
+  it("describeConfig reports the RPC endpoint only as configured, never its host or path (F9)", () => {
+    const hostKey = "hostkeyABCDEF0123456789";
+    const pathKey = "pathkeyZYXWVU9876543210";
+    const config = loadConfig({ ...baseEnv(), ATP_MCP_RPC_URL: `https://${hostKey}.bsc-testnet.rpc.invalid/v1/${pathKey}` });
+    const description = describeConfig(config);
+    const described = JSON.stringify(description);
+    expect(described).not.toContain(hostKey);
+    expect(described).not.toContain(pathKey);
+    expect(described).not.toContain("rpc.invalid");
+    expect(description["rpcConfigured"]).toBe(true);
+    expect(Object.keys(description)).not.toContain("rpcOrigin");
+  });
+
+  it("AUTH_ISSUER outside the caller-identity grammar is refused at startup", () => {
+    const error = failure({ ...baseEnv(), ATP_MCP_AUTH_ISSUER: `https://issuer.test.invalid/${"x".repeat(300)}` });
+    expect(error.variable).toBe("ATP_MCP_AUTH_ISSUER");
+  });
 });

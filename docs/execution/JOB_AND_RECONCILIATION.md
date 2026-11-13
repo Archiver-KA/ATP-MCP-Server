@@ -23,8 +23,10 @@ These labels describe architectural categories, **not** permission to introduce 
 
 | Situation | MCP result | Retry by MCP | Test |
 | --- | --- | --- | --- |
-| Reference, request id or caller assertion malformed (before any I/O) | `INVALID_INPUT` (provably not sent; the schema layer rejects malformed arguments first) | none | `integration/backend-http.test.ts` |
-| Caller signal already aborted before `fetch` | adapter: `DEPENDENCY_UNAVAILABLE / EXECUTION_NOT_SENT`; the tool layer (`mapExecuteFailure`) deliberately widens every `DEPENDENCY_UNAVAILABLE` on this path to `RECONCILIATION_REQUIRED / EXECUTION_OUTCOME_UNKNOWN` (conservative). A request cancelled before dispatch makes zero backend calls. | none | `integration/backend-http.test.ts`, `contracts/tools-semantics.test.ts` |
+| Reference or request id malformed (before any I/O) | `INVALID_INPUT / JOB_REF_INVALID` or `REQUEST_ID_INVALID` (provably not sent; the schema layer rejects malformed arguments first) | none | `integration/backend-http.test.ts`, `integration/backend-presend.test.ts` |
+| Caller assertion outside `CALLER_IDENTITY_PATTERN` (unreachable for a verified token: the verifier enforces the same grammar) | `DEPENDENCY_UNAVAILABLE / CALLER_ASSERTION_INVALID`, `retrySafe: false` (provably not sent) | none | `integration/backend-presend.test.ts`, `security/auth-identity-grammar.test.ts` |
+| Caller signal already aborted before `fetch` | `DEPENDENCY_UNAVAILABLE / EXECUTION_NOT_SENT`, `retrySafe: false`: a `PRE_SEND_REASON_CODES` failure, which `mapExecuteFailure` passes through instead of widening it to reconciliation. A request cancelled before dispatch makes zero backend calls. | none | `integration/backend-presend.test.ts`, `contracts/tools-semantics.test.ts` |
+| Any other `DEPENDENCY_UNAVAILABLE` (e.g. backend `SERVICE_UNAUTHENTICATED` / `SERVICE_FORBIDDEN`) or non-`AtpError` throwable | `RECONCILIATION_REQUIRED / EXECUTION_OUTCOME_UNKNOWN`, `retrySafe: false` | none | `integration/backend-presend.test.ts`, `contracts/tools-semantics.test.ts` |
 | Timeout, abort mid-flight, timeout while the body streams | `RECONCILIATION_REQUIRED / EXECUTION_OUTCOME_UNKNOWN`, `retrySafe: false` | none (one request) | `integration/backend-execute.test.ts` |
 | Network error, redirect, foreign origin, wrong content type, oversized or non-JSON body, schema violation, unknown error code | same | none | `integration/backend-execute.test.ts`, `integration/backend-errors.test.ts` |
 | Backend 5xx (`INTERNAL_ERROR`, `UNAVAILABLE`) | same | none | `integration/backend-errors.test.ts` |

@@ -4,7 +4,7 @@
  * examples cannot drift from the implementation (see tools-examples.test.ts).
  * All values are synthetic (repeated hex digits, *.invalid issuer).
  */
-import { AtpError } from "../../src/core/errors.ts";
+import { AtpError, REFERENCE_NOT_ACCESSIBLE } from "../../src/core/errors.ts";
 import { SCOPES } from "../../src/core/types.ts";
 import type { Application } from "../../src/core/types.ts";
 import type { ToolName } from "../../src/policy/index.ts";
@@ -63,7 +63,7 @@ export const EXAMPLE_SCENARIOS: readonly ExampleScenario[] = [
     arguments: { jobRef: "job-synthetic-other-tenant" },
     arrange: (h) => {
       h.dashboard.getExecutionAttemptBehaviour = async () => {
-        throw new AtpError("FORBIDDEN", "REFERENCE_NOT_VISIBLE");
+        throw new AtpError("FORBIDDEN", REFERENCE_NOT_ACCESSIBLE);
       };
     },
   },

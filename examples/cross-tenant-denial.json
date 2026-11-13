@@ -27,14 +27,14 @@
     "content": [
       {
         "type": "text",
-        "text": "{\"status\":\"ERROR\",\"error\":{\"category\":\"FORBIDDEN\",\"reasonCode\":\"REFERENCE_NOT_VISIBLE\",\"retrySafe\":false,\"correlationId\":\"corr-synthetic-0001\"}}"
+        "text": "{\"status\":\"ERROR\",\"error\":{\"category\":\"FORBIDDEN\",\"reasonCode\":\"REFERENCE_NOT_ACCESSIBLE\",\"retrySafe\":false,\"correlationId\":\"corr-synthetic-0001\"}}"
       }
     ],
     "structuredContent": {
       "status": "ERROR",
       "error": {
         "category": "FORBIDDEN",
-        "reasonCode": "REFERENCE_NOT_VISIBLE",
+        "reasonCode": "REFERENCE_NOT_ACCESSIBLE",
         "retrySafe": false,
         "correlationId": "corr-synthetic-0001"
       }

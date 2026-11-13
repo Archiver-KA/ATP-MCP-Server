@@ -1,6 +1,6 @@
 # Verification Strategy
 
-**Status (2026-11-13):** 29 test files / 1023 tests pass locally (`npx vitest run`, Node v22.23.4, vitest 5.1.0), and `npx tsc -p tsconfig.json --noEmit` exits 0. This is a snapshot; re-run to refresh. The tests use **in-memory fakes only**: a fake JSON-RPC, a fake application backend and locally generated tokens. They do not prove a live chain read, an application integration, runtime compatibility with any third-party host, or execution on a testnet. Follow [NEGATIVE_TEST_MATRIX.md](NEGATIVE_TEST_MATRIX.md), which marks every row `IMPLEMENTED_TESTED`, `PARTIAL` or `NOT PROVABLE IN MCP` and names the test file.
+**Status (2026-11-13):** 31 test files / 1075 tests pass locally (`npx vitest run`, Node v22.23.4, vitest 5.1.0), and `npx tsc -p tsconfig.json --noEmit` exits 0. This is a snapshot; re-run to refresh. The tests use **in-memory fakes only**: a fake JSON-RPC, a fake application backend and locally generated tokens. They do not prove a live chain read, an application integration, runtime compatibility with any third-party host, or execution on a testnet. Follow [NEGATIVE_TEST_MATRIX.md](NEGATIVE_TEST_MATRIX.md), which marks every row `IMPLEMENTED_TESTED`, `PARTIAL` or `NOT PROVABLE IN MCP` and names the test file.
 
 | Directory | Files | Proves |
 | --- | --- | --- |

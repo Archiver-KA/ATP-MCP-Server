@@ -653,21 +653,21 @@
         "properties": {
           "issuer": {
             "type": "string",
-            "pattern": "^[\\x21-\\x7e]{1,512}$",
+            "pattern": "^[\\x21-\\x7e]{1,255}$",
             "minLength": 1,
-            "maxLength": 512
+            "maxLength": 255
           },
           "subject": {
             "type": "string",
-            "pattern": "^[\\x21-\\x7e]{1,512}$",
+            "pattern": "^[\\x21-\\x7e]{1,255}$",
             "minLength": 1,
-            "maxLength": 512
+            "maxLength": 255
           },
           "clientId": {
             "type": "string",
-            "pattern": "^[\\x21-\\x7e]{1,512}$",
+            "pattern": "^[\\x21-\\x7e]{1,255}$",
             "minLength": 1,
-            "maxLength": 512
+            "maxLength": 255
           }
         }
       },

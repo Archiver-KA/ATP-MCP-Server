@@ -59,7 +59,7 @@ The table is a guide, not a closed list; the code is authoritative. Backend erro
 
 ## Execute-path failure mapping
 
-`atp_request_authorized_execution` makes exactly one backend call and never retries. After the call may have left the process, an unknown outcome is never "no effect": any non-`AtpError` throwable, any `DEPENDENCY_UNAVAILABLE`, an invalid or mismatching backend observation, and any timeout/abort/network/5xx become `RECONCILIATION_REQUIRED` with `retrySafe: false` ([`mapExecuteFailure`](../../src/tools/handlers.ts), [`src/adapters/app/http.ts`](../../src/adapters/app/http.ts)). Explicit backend 4xx rejections keep their own category. Details: [execution/JOB_AND_RECONCILIATION.md](../execution/JOB_AND_RECONCILIATION.md).
+`atp_request_authorized_execution` makes exactly one backend call and never retries. After the call may have left the process, an unknown outcome is never "no effect": any non-`AtpError` throwable, any `DEPENDENCY_UNAVAILABLE`, an invalid or mismatching backend observation, and any timeout/abort/network/5xx become `RECONCILIATION_REQUIRED` with `retrySafe: false` ([`mapExecuteFailure`](../../src/tools/handlers.ts), [`src/adapters/app/http.ts`](../../src/adapters/app/http.ts)). Explicit backend 4xx rejections keep their own category, and so does a failure the adapter provably raised before invoking `fetch` (`PRE_SEND_REASON_CODES` in [`src/core/errors.ts`](../../src/core/errors.ts), e.g. `DEPENDENCY_UNAVAILABLE / EXECUTION_NOT_SENT`), still with `retrySafe: false`. Details: [execution/JOB_AND_RECONCILIATION.md](../execution/JOB_AND_RECONCILIATION.md).
 
 ## Example
 

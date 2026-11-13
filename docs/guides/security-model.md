@@ -47,7 +47,7 @@ Reading order: [Authorization](authorization.md) → [Application adapter API](a
 - A chain read that cannot establish finality, freshness, chain id or runtime match fails; there is no best-effort weaker result.
 - Errors carry only a category, a stable reason code, a retry flag and the correlation id; unknown throwables become `DEPENDENCY_UNAVAILABLE / UNCLASSIFIED_FAILURE`.
 - Audit and redaction failures never change a decision, and the audit sink is allow-listed.
-- On the execute path, every outcome that is not a provable non-send is `RECONCILIATION_REQUIRED` and never retry-safe.
+- On the execute path, every outcome that is not a provable non-send is `RECONCILIATION_REQUIRED` and never retry-safe. A provable non-send (a `PRE_SEND_REASON_CODES` failure raised before `fetch` was invoked, e.g. `EXECUTION_NOT_SENT`) keeps its own category, also never retry-safe.
 
 ## Known limitations and residual risks
 
@@ -64,7 +64,10 @@ Reading order: [Authorization](authorization.md) → [Application adapter API](a
 | 9 | **Finality lag.** Reads use the finalized block, so a just-created Atom or a just-revoked session may not be visible yet. | By design; callers treat `NOT_FOUND` as "not at that block". |
 | 10 | **Single trust domain for registry and gates.** Anyone who can change the environment can open the execution gate or add a client. | Protect deployment configuration; gate changes need a restart and appear in the `startup_config` line. |
 | 11 | **Upstream limits not fixed by MCP.** ATP records `controller separation = NOT_ACHIEVED`; the Sinera signer review of 2026-11-03 was `NO-GO` at that snapshot and Privy ambiguity handling is the signer's. | Production gate G6 stays `BLOCKED`. |
-| 12 | **Things not covered by any test here:** a real reorg; a real authorization server; backend idempotency; signer policy; `TOKEN_KEY_UNKNOWN` / `TOKEN_SCOPE_MALFORMED` / `TOKEN_CLIENT_MALFORMED` reason codes. | See the [negative matrix](../testing/NEGATIVE_TEST_MATRIX.md). |
+| 12 | **Chain reads are pinned by block number, not by block hash.** Every `eth_call` names the finalized block by number, and the block hash is re-read after the calls (`OBSERVATION_BLOCK_REPLACED` on a change), but calls are not sent with an EIP-1898 `blockHash` parameter ([`src/adapters/chain/reader.ts`](../../src/adapters/chain/reader.ts)). | A load-balanced RPC returning inconsistent views is detected only if the canonical hash at that number differs. Switching to hash-pinned calls is recommended once verified against the operator's BSC RPC provider. |
+| 13 | **`chainReadback: ATOM_OBSERVED` is existence, not provenance.** It proves that the Atom the ledger named exists at the finalized block, not that this job's transaction created it. | Treat it as corroboration of the ledger's claim; linking the Atom to the job's transaction remains the owning backend's reconciliation. |
+| 14 | **Token type and audience policy are permissive within the standard.** Access tokens without `typ` or with `typ: JWT` are accepted (RFC 9068 `at+jwt` is not enforced), and a multi-audience token is accepted when this resource is among its audiences. | Both are authorization-server policy decisions the operator should make (e.g. issue `at+jwt` single-audience tokens for this resource). |
+| 15 | **Things not covered by any test here:** a real reorg; a real authorization server; backend idempotency; signer policy; `TOKEN_KEY_UNKNOWN` / `TOKEN_SCOPE_MALFORMED` reason codes. | See the [negative matrix](../testing/NEGATIVE_TEST_MATRIX.md). |
 
 ## What a reviewer should check first
 

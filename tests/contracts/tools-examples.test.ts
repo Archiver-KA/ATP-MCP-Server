@@ -7,11 +7,22 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { REFERENCE_NOT_ACCESSIBLE } from "../../src/core/errors.ts";
+import { BACKEND_ERROR_TABLE } from "../../src/adapters/app/contract.ts";
 import { TOOL_SCHEMAS, toolErrorSchema } from "../../src/tools/schemas.ts";
 import { EXAMPLE_SCENARIOS, renderExample } from "../helpers/tool-examples.ts";
 
 const EXAMPLES_DIR = resolve(import.meta.dirname, "../../examples");
 const UPDATE = process.env["ATP_UPDATE_EXAMPLES"] === "1";
+
+describe("example reason codes are real", () => {
+  it("cross-tenant-denial.json carries the adapter's real REFERENCE_NOT_ACCESSIBLE code", () => {
+    const text = readFileSync(join(EXAMPLES_DIR, "cross-tenant-denial.json"), "utf8");
+    expect(text).toContain(`"reasonCode": "${BACKEND_ERROR_TABLE.REFERENCE_NOT_ACCESSIBLE.reason}"`);
+    expect(BACKEND_ERROR_TABLE.REFERENCE_NOT_ACCESSIBLE.reason).toBe(REFERENCE_NOT_ACCESSIBLE);
+    expect(text).not.toContain("REFERENCE_NOT_VISIBLE");
+  });
+});
 
 describe("synthetic examples", () => {
   for (const scenario of EXAMPLE_SCENARIOS) {

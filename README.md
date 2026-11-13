@@ -50,7 +50,7 @@ Sinera App        ATP Dashboard Client       Authorized MCP hosts / Agents
 | Runtime | [`src/runtime/`](src/runtime/) | Static per-application feature gates, in-process token-bucket rate limiter. |
 | Published contracts | [`schemas/`](schemas/) | Generated tool JSON Schemas with hashes; hand-written OpenAPI of the adapter API (DESIGN_PROPOSAL). |
 | Examples | [`examples/`](examples/) | Synthetic request/response snapshots generated from real tool calls. |
-| Tests | [`tests/`](tests/) | 29 files in `contracts/`, `security/`, `integration/` (shared fakes in `helpers/`). |
+| Tests | [`tests/`](tests/) | 31 files in `contracts/`, `security/`, `integration/` (shared fakes in `helpers/`). |
 | Deployment plan | [`deploy/`](deploy/) | Dockerfile and deployment notes. No deployment exists. |
 | Guides | [`docs/guides/`](docs/guides/README.md) | User-facing guides for operators, client developers, application backend owners and reviewers. |
 
@@ -58,7 +58,7 @@ Sinera App        ATP Dashboard Client       Authorized MCP hosts / Agents
 
 | Check | Result | Environment |
 | --- | --- | --- |
-| `npx vitest run` | 29 test files, 1023 tests passed | Node v22.23.4, vitest 5.1.0 |
+| `npx vitest run` | 31 test files, 1075 tests passed | Node v22.23.4, vitest 5.1.0 |
 | `npx tsc -p tsconfig.json --noEmit` | exit 0 | TypeScript 7.0.2 |
 | Local smoke start with `.env.example` placeholders | `/healthz` 200, protected-resource metadata served, unauthenticated `POST /mcp` answered 401 with a `WWW-Authenticate` challenge | same sandbox, manual run |
 

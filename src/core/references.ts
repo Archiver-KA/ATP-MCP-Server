@@ -41,8 +41,24 @@ export const ADDRESS_PATTERN = /^0x[0-9a-f]{40}$/;
 
 export const MAX_REF_LENGTH = 128;
 
+/** Upper bound of one caller-identity field; equals the client-registry bound in src/config.ts. */
+export const MAX_CALLER_IDENTITY_LENGTH = 255;
+/**
+ * Caller identity (OAuth `iss`, `sub`, client id): visible ASCII without
+ * spaces, 1..255 characters. The token verifier (src/auth/jwt-verifier.ts)
+ * denies a token whose subject or client id falls outside it, the backend
+ * adapter's caller pre-flight (src/adapters/app/http.ts) applies the very same
+ * RegExp, and the OpenAPI CallerAssertion carries its `.source`; so every
+ * verified caller can be asserted to a backend and nothing else can.
+ */
+export const CALLER_IDENTITY_PATTERN = /^[\x21-\x7e]{1,255}$/;
+
 function matches(pattern: RegExp, value: unknown): value is string {
   return typeof value === "string" && pattern.test(value);
+}
+
+export function isCallerIdentity(value: unknown): value is string {
+  return matches(CALLER_IDENTITY_PATTERN, value);
 }
 
 export function isJobRef(value: unknown): value is string {
