@@ -1,0 +1,484 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Ledger CONFIRMED without chainReadback ATOM_OBSERVED is not canonical proof. SUBMITTED is not finalized. ATP AtomState FINALIZED is not the same as chain finality of the evidence block.",
+  "properties": {
+    "chainReadback": {
+      "description": "Independent AtomCore readback, attempted only for a ledger CONFIRMED observation bound to an Atom. Only ATOM_OBSERVED is canonical evidence that the Atom exists.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "atom": {
+              "additionalProperties": false,
+              "properties": {
+                "assetId": {
+                  "maxLength": 78,
+                  "minLength": 1,
+                  "pattern": "^(0|[1-9][0-9]{0,77})$",
+                  "type": "string"
+                },
+                "atomId": {
+                  "maxLength": 66,
+                  "minLength": 66,
+                  "pattern": "^0x[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "completionMode": {
+                  "enum": [
+                    "ROOT_ONLY",
+                    "ROOT_OR_DELEGATE",
+                    "TIMEOUT_ONLY"
+                  ],
+                  "type": "string"
+                },
+                "configId": {
+                  "maxLength": 66,
+                  "minLength": 66,
+                  "pattern": "^0x[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "disputeOpened": {
+                  "type": "boolean"
+                },
+                "disputeOpeningMode": {
+                  "enum": [
+                    "UNSET",
+                    "DISABLED",
+                    "EITHER_ROOT"
+                  ],
+                  "type": "string"
+                },
+                "finalizationRoute": {
+                  "enum": [
+                    "NONE",
+                    "BUYER_COMPLETION_ROOT",
+                    "BUYER_COMPLETION_DELEGATE",
+                    "ACTIVE_TIMEOUT",
+                    "CANCELLED",
+                    "EXPIRED",
+                    "DISPUTE_BUYER_SELLER",
+                    "DISPUTE_SINERA_BUYER",
+                    "DISPUTE_SINERA_SELLER",
+                    "DISPUTE_ARBITRATION_AWARD"
+                  ],
+                  "type": "string"
+                },
+                "finalized": {
+                  "type": "boolean"
+                },
+                "finalizedAt": {
+                  "anyOf": [
+                    {
+                      "maxLength": 78,
+                      "minLength": 1,
+                      "pattern": "^(0|[1-9][0-9]{0,77})$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "finalizedBy": {
+                  "anyOf": [
+                    {
+                      "maxLength": 42,
+                      "minLength": 42,
+                      "pattern": "^0x[0-9a-f]{40}$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "objectRef": {
+                  "maxLength": 66,
+                  "minLength": 66,
+                  "pattern": "^0x[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "quantity": {
+                  "maxLength": 78,
+                  "minLength": 1,
+                  "pattern": "^(0|[1-9][0-9]{0,77})$",
+                  "type": "string"
+                },
+                "rootBuyer": {
+                  "maxLength": 42,
+                  "minLength": 42,
+                  "pattern": "^0x[0-9a-f]{40}$",
+                  "type": "string"
+                },
+                "rootSeller": {
+                  "maxLength": 42,
+                  "minLength": 42,
+                  "pattern": "^0x[0-9a-f]{40}$",
+                  "type": "string"
+                },
+                "sellerShareBps": {
+                  "anyOf": [
+                    {
+                      "maximum": 10000,
+                      "minimum": 0,
+                      "type": "integer"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "state": {
+                  "description": "ATP AtomState recorded by AtomCore. FINALIZED here is the ATP lifecycle state, not chain finality.",
+                  "enum": [
+                    "PENDING_ACCEPTANCE",
+                    "PENDING_REACCEPTANCE",
+                    "ACTIVE",
+                    "DISPUTED",
+                    "FINALIZED"
+                  ],
+                  "type": "string"
+                },
+                "terminalOutcome": {
+                  "enum": [
+                    "NONE",
+                    "RELEASE",
+                    "REFUND",
+                    "SPLIT",
+                    "CANCELLED",
+                    "EXPIRED"
+                  ],
+                  "type": "string"
+                }
+              },
+              "required": [
+                "atomId",
+                "state",
+                "terminalOutcome",
+                "configId",
+                "completionMode",
+                "rootBuyer",
+                "rootSeller",
+                "objectRef",
+                "assetId",
+                "quantity",
+                "disputeOpeningMode",
+                "disputeOpened",
+                "finalized",
+                "finalizationRoute",
+                "finalizedBy",
+                "finalizedAt",
+                "sellerShareBps"
+              ],
+              "type": "object"
+            },
+            "evidence": {
+              "additionalProperties": false,
+              "description": "Provenance of a canonical chain read.",
+              "properties": {
+                "blockHash": {
+                  "maxLength": 66,
+                  "minLength": 66,
+                  "pattern": "^0x[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "blockNumber": {
+                  "maxLength": 78,
+                  "minLength": 1,
+                  "pattern": "^(0|[1-9][0-9]{0,77})$",
+                  "type": "string"
+                },
+                "blockTimestamp": {
+                  "maxLength": 78,
+                  "minLength": 1,
+                  "pattern": "^(0|[1-9][0-9]{0,77})$",
+                  "type": "string"
+                },
+                "chainId": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "configId": {
+                  "maxLength": 66,
+                  "minLength": 66,
+                  "pattern": "^0x[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "deploymentId": {
+                  "pattern": "^[A-Za-z0-9._:-]{1,64}$",
+                  "type": "string"
+                },
+                "finality": {
+                  "const": "FINALIZED",
+                  "description": "Chain-consensus finality of the evidence block (read pinned to the RPC finalized block by hash). Distinct from the ATP AtomState FINALIZED.",
+                  "type": "string"
+                },
+                "protocolVersion": {
+                  "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$",
+                  "type": "string"
+                },
+                "runtimeVerified": {
+                  "const": true,
+                  "type": "boolean"
+                },
+                "source": {
+                  "const": "ATP_CHAIN_READ",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source",
+                "chainId",
+                "deploymentId",
+                "protocolVersion",
+                "configId",
+                "blockNumber",
+                "blockHash",
+                "blockTimestamp",
+                "finality",
+                "runtimeVerified"
+              ],
+              "type": "object"
+            },
+            "status": {
+              "const": "ATOM_OBSERVED",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "atom",
+            "evidence"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "atomId": {
+              "maxLength": 66,
+              "minLength": 66,
+              "pattern": "^0x[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "evidence": {
+              "additionalProperties": false,
+              "description": "Provenance of a canonical chain read.",
+              "properties": {
+                "blockHash": {
+                  "maxLength": 66,
+                  "minLength": 66,
+                  "pattern": "^0x[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "blockNumber": {
+                  "maxLength": 78,
+                  "minLength": 1,
+                  "pattern": "^(0|[1-9][0-9]{0,77})$",
+                  "type": "string"
+                },
+                "blockTimestamp": {
+                  "maxLength": 78,
+                  "minLength": 1,
+                  "pattern": "^(0|[1-9][0-9]{0,77})$",
+                  "type": "string"
+                },
+                "chainId": {
+                  "maximum": 9007199254740991,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                "configId": {
+                  "maxLength": 66,
+                  "minLength": 66,
+                  "pattern": "^0x[0-9a-f]{64}$",
+                  "type": "string"
+                },
+                "deploymentId": {
+                  "pattern": "^[A-Za-z0-9._:-]{1,64}$",
+                  "type": "string"
+                },
+                "finality": {
+                  "const": "FINALIZED",
+                  "description": "Chain-consensus finality of the evidence block (read pinned to the RPC finalized block by hash). Distinct from the ATP AtomState FINALIZED.",
+                  "type": "string"
+                },
+                "protocolVersion": {
+                  "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$",
+                  "type": "string"
+                },
+                "runtimeVerified": {
+                  "const": true,
+                  "type": "boolean"
+                },
+                "source": {
+                  "const": "ATP_CHAIN_READ",
+                  "type": "string"
+                }
+              },
+              "required": [
+                "source",
+                "chainId",
+                "deploymentId",
+                "protocolVersion",
+                "configId",
+                "blockNumber",
+                "blockHash",
+                "blockTimestamp",
+                "finality",
+                "runtimeVerified"
+              ],
+              "type": "object"
+            },
+            "status": {
+              "const": "ATOM_NOT_OBSERVED_AT_FINALIZED_BLOCK",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "atomId",
+            "evidence"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "reasonCode": {
+              "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+              "type": "string"
+            },
+            "status": {
+              "const": "UNAVAILABLE",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "reasonCode"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "reasonCode": {
+              "enum": [
+                "LEDGER_KIND_NOT_CONFIRMED",
+                "LEDGER_HAS_NO_ATOM_ID"
+              ],
+              "type": "string"
+            },
+            "status": {
+              "const": "NOT_PERFORMED",
+              "type": "string"
+            }
+          },
+          "required": [
+            "status",
+            "reasonCode"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "job": {
+      "additionalProperties": false,
+      "description": "Owning application ledger observation. Not canonical ATP state.",
+      "properties": {
+        "action": {
+          "enum": [
+            "PAY",
+            "ACCEPT"
+          ],
+          "type": "string"
+        },
+        "atomId": {
+          "anyOf": [
+            {
+              "maxLength": 66,
+              "minLength": 66,
+              "pattern": "^0x[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "jobRef": {
+          "description": "The job reference this observation is about.",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "type": "string"
+        },
+        "kind": {
+          "description": "MCP classification of what the owning application ledger reported. SUBMITTED is not finalized. CONFIRMED is a ledger claim, not canonical chain proof.",
+          "enum": [
+            "QUEUED",
+            "HELD",
+            "SUBMITTED",
+            "RECONCILIATION_REQUIRED",
+            "CONFIRMED",
+            "NO_EFFECT",
+            "REJECTED"
+          ],
+          "type": "string"
+        },
+        "observedAt": {
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "type": "string"
+        },
+        "transactionHash": {
+          "anyOf": [
+            {
+              "maxLength": 66,
+              "minLength": 66,
+              "pattern": "^0x[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "upstreamCode": {
+          "maxLength": 64,
+          "minLength": 2,
+          "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "jobRef",
+        "action",
+        "kind",
+        "upstreamCode",
+        "atomId",
+        "transactionHash",
+        "observedAt"
+      ],
+      "type": "object"
+    },
+    "source": {
+      "const": "APPLICATION_LEDGER",
+      "type": "string"
+    },
+    "status": {
+      "const": "OBSERVED",
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "source",
+    "job",
+    "chainReadback"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,90 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "authorizes": {
+      "const": false,
+      "description": "Always false: a simulation is an observation and never authorizes execution.",
+      "type": "boolean"
+    },
+    "preflight": {
+      "additionalProperties": false,
+      "properties": {
+        "action": {
+          "enum": [
+            "PAY",
+            "ACCEPT"
+          ],
+          "type": "string"
+        },
+        "checks": {
+          "items": {
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "maxLength": 64,
+                "minLength": 2,
+                "pattern": "^[A-Z][A-Z0-9_]{1,63}$",
+                "type": "string"
+              },
+              "name": {
+                "pattern": "^[A-Za-z0-9._:-]{1,64}$",
+                "type": "string"
+              },
+              "passed": {
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "name",
+              "passed",
+              "code"
+            ],
+            "type": "object"
+          },
+          "maxItems": 64,
+          "type": "array"
+        },
+        "jobRef": {
+          "description": "The job reference this simulation is about.",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "type": "string"
+        },
+        "observedAt": {
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "type": "string"
+        },
+        "wouldSucceed": {
+          "description": "True only if the owning backend's exact-action simulation passed at observation time. Never a permission.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "jobRef",
+        "action",
+        "wouldSucceed",
+        "checks",
+        "observedAt"
+      ],
+      "type": "object"
+    },
+    "source": {
+      "const": "APPLICATION_BACKEND_SIMULATION",
+      "type": "string"
+    },
+    "status": {
+      "const": "OBSERVED",
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "source",
+    "authorizes",
+    "preflight"
+  ],
+  "type": "object"
+}

@@ -1,0 +1,386 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "DelegationManager session facts at the finalized evidence block. An observation, not a grant.",
+  "oneOf": [
+    {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "additionalProperties": false,
+          "description": "Provenance of a canonical chain read.",
+          "properties": {
+            "blockHash": {
+              "maxLength": 66,
+              "minLength": 66,
+              "pattern": "^0x[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "blockNumber": {
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "blockTimestamp": {
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "chainId": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "configId": {
+              "maxLength": 66,
+              "minLength": 66,
+              "pattern": "^0x[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "deploymentId": {
+              "pattern": "^[A-Za-z0-9._:-]{1,64}$",
+              "type": "string"
+            },
+            "finality": {
+              "const": "FINALIZED",
+              "description": "Chain-consensus finality of the evidence block (read pinned to the RPC finalized block by hash). Distinct from the ATP AtomState FINALIZED.",
+              "type": "string"
+            },
+            "protocolVersion": {
+              "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$",
+              "type": "string"
+            },
+            "runtimeVerified": {
+              "const": true,
+              "type": "boolean"
+            },
+            "source": {
+              "const": "ATP_CHAIN_READ",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "chainId",
+            "deploymentId",
+            "protocolVersion",
+            "configId",
+            "blockNumber",
+            "blockHash",
+            "blockTimestamp",
+            "finality",
+            "runtimeVerified"
+          ],
+          "type": "object"
+        },
+        "session": {
+          "additionalProperties": false,
+          "properties": {
+            "actionMask": {
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "actions": {
+              "items": {
+                "enum": [
+                  "BUY_CREATE_AND_ESCROW",
+                  "SELL_ACCEPT_ORIGINAL",
+                  "SELL_PROPOSE_REVISION",
+                  "BUY_REACCEPT_TERMS",
+                  "BUY_CONFIRM_COMPLETION"
+                ],
+                "type": "string"
+              },
+              "maxItems": 5,
+              "type": "array"
+            },
+            "active": {
+              "type": "boolean"
+            },
+            "assetScope": {
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "completionModeMask": {
+              "maximum": 7,
+              "minimum": 0,
+              "type": "integer"
+            },
+            "configId": {
+              "maxLength": 66,
+              "minLength": 66,
+              "pattern": "^0x[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "counterpartyScope": {
+              "maxLength": 42,
+              "minLength": 42,
+              "pattern": "^0x[0-9a-f]{40}$",
+              "type": "string"
+            },
+            "delegate": {
+              "maxLength": 42,
+              "minLength": 42,
+              "pattern": "^0x[0-9a-f]{40}$",
+              "type": "string"
+            },
+            "epochCurrent": {
+              "type": "boolean"
+            },
+            "lifetime": {
+              "enum": [
+                "ONE_SHOT",
+                "UNTIL_TIMESTAMP",
+                "NO_EXPIRY"
+              ],
+              "type": "string"
+            },
+            "lifetimeCap": {
+              "description": "Base units; zero is reported verbatim and not interpreted.",
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "lifetimeSpent": {
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "maxPerAtom": {
+              "description": "Base units; zero is reported verbatim and not interpreted.",
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "maxPerPeriod": {
+              "description": "Base units; zero is reported verbatim and not interpreted.",
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "maxQuantity": {
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "minGrossValue": {
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "objectScope": {
+              "maxLength": 66,
+              "minLength": 66,
+              "pattern": "^0x[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "periodSeconds": {
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "profileScope": {
+              "maxLength": 66,
+              "minLength": 66,
+              "pattern": "^0x[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "root": {
+              "maxLength": 42,
+              "minLength": 42,
+              "pattern": "^0x[0-9a-f]{40}$",
+              "type": "string"
+            },
+            "rootEpoch": {
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "sessionEpoch": {
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "sessionId": {
+              "maxLength": 66,
+              "minLength": 66,
+              "pattern": "^0x[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "settlementToken": {
+              "maxLength": 42,
+              "minLength": 42,
+              "pattern": "^0x[0-9a-f]{40}$",
+              "type": "string"
+            },
+            "validUntil": {
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            }
+          },
+          "required": [
+            "sessionId",
+            "root",
+            "delegate",
+            "configId",
+            "settlementToken",
+            "actionMask",
+            "actions",
+            "completionModeMask",
+            "lifetime",
+            "validUntil",
+            "active",
+            "sessionEpoch",
+            "rootEpoch",
+            "epochCurrent",
+            "maxPerAtom",
+            "maxPerPeriod",
+            "lifetimeCap",
+            "periodSeconds",
+            "lifetimeSpent",
+            "maxQuantity",
+            "minGrossValue",
+            "profileScope",
+            "counterpartyScope",
+            "objectScope",
+            "assetScope"
+          ],
+          "type": "object"
+        },
+        "sessionRef": {
+          "description": "The session reference that was resolved.",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "type": "string"
+        },
+        "status": {
+          "const": "FOUND",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "sessionRef",
+        "session",
+        "evidence"
+      ],
+      "type": "object"
+    },
+    {
+      "additionalProperties": false,
+      "properties": {
+        "evidence": {
+          "additionalProperties": false,
+          "description": "Provenance of a canonical chain read.",
+          "properties": {
+            "blockHash": {
+              "maxLength": 66,
+              "minLength": 66,
+              "pattern": "^0x[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "blockNumber": {
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "blockTimestamp": {
+              "maxLength": 78,
+              "minLength": 1,
+              "pattern": "^(0|[1-9][0-9]{0,77})$",
+              "type": "string"
+            },
+            "chainId": {
+              "maximum": 9007199254740991,
+              "minimum": 1,
+              "type": "integer"
+            },
+            "configId": {
+              "maxLength": 66,
+              "minLength": 66,
+              "pattern": "^0x[0-9a-f]{64}$",
+              "type": "string"
+            },
+            "deploymentId": {
+              "pattern": "^[A-Za-z0-9._:-]{1,64}$",
+              "type": "string"
+            },
+            "finality": {
+              "const": "FINALIZED",
+              "description": "Chain-consensus finality of the evidence block (read pinned to the RPC finalized block by hash). Distinct from the ATP AtomState FINALIZED.",
+              "type": "string"
+            },
+            "protocolVersion": {
+              "pattern": "^[0-9]{1,4}\\.[0-9]{1,4}\\.[0-9]{1,6}$",
+              "type": "string"
+            },
+            "runtimeVerified": {
+              "const": true,
+              "type": "boolean"
+            },
+            "source": {
+              "const": "ATP_CHAIN_READ",
+              "type": "string"
+            }
+          },
+          "required": [
+            "source",
+            "chainId",
+            "deploymentId",
+            "protocolVersion",
+            "configId",
+            "blockNumber",
+            "blockHash",
+            "blockTimestamp",
+            "finality",
+            "runtimeVerified"
+          ],
+          "type": "object"
+        },
+        "sessionId": {
+          "maxLength": 66,
+          "minLength": 66,
+          "pattern": "^0x[0-9a-f]{64}$",
+          "type": "string"
+        },
+        "sessionRef": {
+          "description": "The session reference that was resolved.",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+          "type": "string"
+        },
+        "status": {
+          "const": "NOT_FOUND",
+          "type": "string"
+        }
+      },
+      "required": [
+        "status",
+        "sessionRef",
+        "sessionId",
+        "evidence"
+      ],
+      "type": "object"
+    }
+  ],
+  "type": "object"
+}

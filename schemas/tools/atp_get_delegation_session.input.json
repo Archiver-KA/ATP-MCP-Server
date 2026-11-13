@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "sessionRef": {
+      "description": "Opaque session reference issued by the caller's owning application.",
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^[A-Za-z0-9._:-]{1,128}$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "sessionRef"
+  ],
+  "type": "object"
+}
