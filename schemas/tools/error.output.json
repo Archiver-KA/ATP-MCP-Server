@@ -1,0 +1,58 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "structuredContent of every isError tool result produced by this server.",
+  "properties": {
+    "error": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "enum": [
+            "UNAUTHENTICATED",
+            "FORBIDDEN",
+            "INVALID_INPUT",
+            "UNSUPPORTED_PROTOCOL",
+            "UNSUPPORTED_DEPLOYMENT",
+            "BLOCKED_INTEGRATION",
+            "BLOCKED_AUTHORITY",
+            "BLOCKED_POLICY",
+            "STALE_STATE",
+            "RECONCILIATION_REQUIRED",
+            "RATE_LIMITED",
+            "DEPENDENCY_UNAVAILABLE"
+          ],
+          "type": "string"
+        },
+        "correlationId": {
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^(?=.{1,128}$)[A-Za-z0-9][A-Za-z0-9_:-]*(?:\\.[A-Za-z0-9_:-]+)*$",
+          "type": "string"
+        },
+        "reasonCode": {
+          "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+          "type": "string"
+        },
+        "retrySafe": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "category",
+        "reasonCode",
+        "retrySafe",
+        "correlationId"
+      ],
+      "type": "object"
+    },
+    "status": {
+      "const": "ERROR",
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "error"
+  ],
+  "type": "object"
+}

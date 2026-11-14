@@ -1,0 +1,35 @@
+# Static verification only: type check, tests, published-schema drift, build.
+# No secrets, no deploy, no signing, no network calls beyond the npm registry.
+# Actions are pinned to major versions; the operator should pin each to a
+# full commit SHA (and let a bot bump it) before relying on this workflow.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4 # operator: pin to a commit SHA
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4 # operator: pin to a commit SHA
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run schemas:check
+      - run: npm run build

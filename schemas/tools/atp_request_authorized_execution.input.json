@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "jobRef": {
+      "description": "Opaque reference to a job approved by the caller's owning application.",
+      "maxLength": 128,
+      "minLength": 1,
+      "pattern": "^(?=.{1,128}$)[A-Za-z0-9][A-Za-z0-9_:-]*(?:\\.[A-Za-z0-9_:-]+)*$",
+      "type": "string"
+    },
+    "requestId": {
+      "description": "Caller-generated replay identifier for this MCP request. It is not an idempotency guarantee; the owning application ledger owns uniqueness.",
+      "maxLength": 128,
+      "minLength": 8,
+      "pattern": "^(?=.{8,128}$)[A-Za-z0-9][A-Za-z0-9_:-]*(?:\\.[A-Za-z0-9_:-]+)*$",
+      "type": "string"
+    }
+  },
+  "required": [
+    "jobRef",
+    "requestId"
+  ],
+  "type": "object"
+}

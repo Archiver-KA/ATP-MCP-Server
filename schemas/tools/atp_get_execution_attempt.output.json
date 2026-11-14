@@ -1,0 +1,100 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "job": {
+      "additionalProperties": false,
+      "description": "Owning application ledger observation. Not canonical ATP state.",
+      "properties": {
+        "action": {
+          "enum": [
+            "PAY",
+            "ACCEPT"
+          ],
+          "type": "string"
+        },
+        "atomId": {
+          "anyOf": [
+            {
+              "maxLength": 66,
+              "minLength": 66,
+              "pattern": "^0x[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "jobRef": {
+          "description": "The job reference this observation is about.",
+          "maxLength": 128,
+          "minLength": 1,
+          "pattern": "^(?=.{1,128}$)[A-Za-z0-9][A-Za-z0-9_:-]*(?:\\.[A-Za-z0-9_:-]+)*$",
+          "type": "string"
+        },
+        "kind": {
+          "description": "MCP classification of what the owning application ledger reported. SUBMITTED is not finalized. CONFIRMED is a ledger claim, not canonical chain proof.",
+          "enum": [
+            "QUEUED",
+            "HELD",
+            "SUBMITTED",
+            "RECONCILIATION_REQUIRED",
+            "CONFIRMED",
+            "NO_EFFECT",
+            "REJECTED"
+          ],
+          "type": "string"
+        },
+        "observedAt": {
+          "format": "date-time",
+          "pattern": "^(?:(?:\\d\\d[2468][048]|\\d\\d[13579][26]|\\d\\d0[48]|[02468][048]00|[13579][26]00)-02-29|\\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\\d|30)|(?:02)-(?:0[1-9]|1\\d|2[0-8])))T(?:(?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d+)?(?:Z|([+-](?:[01]\\d|2[0-3]):[0-5]\\d)))$",
+          "type": "string"
+        },
+        "transactionHash": {
+          "anyOf": [
+            {
+              "maxLength": 66,
+              "minLength": 66,
+              "pattern": "^0x[0-9a-f]{64}$",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "upstreamCode": {
+          "maxLength": 64,
+          "minLength": 3,
+          "pattern": "^[A-Z][A-Z_]{2,63}$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "jobRef",
+        "action",
+        "kind",
+        "upstreamCode",
+        "atomId",
+        "transactionHash",
+        "observedAt"
+      ],
+      "type": "object"
+    },
+    "source": {
+      "const": "APPLICATION_LEDGER",
+      "type": "string"
+    },
+    "status": {
+      "const": "OBSERVED",
+      "type": "string"
+    }
+  },
+  "required": [
+    "status",
+    "source",
+    "job"
+  ],
+  "type": "object"
+}

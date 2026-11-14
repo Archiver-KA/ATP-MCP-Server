@@ -1,6 +1,6 @@
 # Architecture
 
-This directory defines the trust boundaries, not new runtime powers. Read [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md), [CONTRACTS.md](CONTRACTS.md), and [ADR-0001](ADR-0001-SHARED-SERVER.md).
+This directory defines the trust boundaries, not new runtime powers. Read [SYSTEM_DESIGN.md](SYSTEM_DESIGN.md) (includes the implemented request pipeline in code order), [CONTRACTS.md](CONTRACTS.md) (points to the real contracts in `src/core`), and [ADR-0001](ADR-0001-SHARED-SERVER.md). Layers 1-4 below are implemented in this repository; layers 5-7 are owned by the applications and ATP and are not verified here.
 
 ## Mandatory layering
 

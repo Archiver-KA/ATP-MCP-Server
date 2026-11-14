@@ -4,7 +4,7 @@
 
 ## Context
 
-Sinera App implements application-side ATP flows and an internal Agent signer. ATP Dashboard Client is intended for developer integration, but its reviewed GitHub checkout has no source beyond a one-line README. Both want MCP tools with Root-bounded execution. Copying a signer or embedding MCP directly into one app would create an unreviewed authority dependency for the other.
+Sinera App implements application-side ATP flows and an internal Agent signer. ATP Dashboard Client is intended for developer integration; when this ADR was written its reviewed GitHub checkout had no source beyond a one-line README (see the 2026-11-13 update below). Both want MCP tools with Root-bounded execution. Copying a signer or embedding MCP directly into one app would create an unreviewed authority dependency for the other.
 
 ## Decision
 
@@ -21,3 +21,10 @@ Keep one independent MCP **protocol implementation** repository, with strict sep
 ## Reconsider if
 
 Dashboard develops fundamentally different execution trust semantics, operational policy requires separate physical environments, or an MCP SDK/client interoperability test invalidates the selected baseline. Document any revision rather than silently substituting architecture.
+
+## Update 2026-11-13
+
+The decision has been implemented as written: one TypeScript repository, official SDK v2 (`@modelcontextprotocol/server` 2.4.0), MCP `2026-07-28`, a Node container as the recorded hosting form ([deploy/DEPLOYMENT.md](../../deploy/DEPLOYMENT.md); a fetch-native entry could wrap the same app but none is provided), application adapters behind one port (`ApplicationBackend`), and a deterministic `BLOCKED_INTEGRATION` answer for any application without a configured backend. Isolation between the two applications is a server-side client registry plus one backend origin and one service credential per application; it is not a physical separation. A deployment per application using the same image remains possible and is not excluded.
+
+Dashboard facts changed: the repository is now a Next.js developer portal (inspected HEAD `c1608a7`), still without a job ledger, signer or service API, so the "Reconsider if" condition about differing execution trust semantics is **not** triggered; the integration stays blocked for lack of a backend contract. See [DASHBOARD_CLIENT.md](../integrations/DASHBOARD_CLIENT.md).
+

@@ -1,0 +1,138 @@
+{
+  "catalogVersion": "1.0.0",
+  "errorResult": {
+    "file": "error.output.json",
+    "sha256": "7aa43eaefb788a941bc856a7ba0ef02ae9418058b0ad2f2e9d5f41fc90e330ef"
+  },
+  "hashAlgorithm": "sha256 over recursively key-sorted compact JSON",
+  "jsonSchemaDialect": "https://json-schema.org/draft/2020-12/schema",
+  "protocolRevision": "2026-07-28",
+  "tools": [
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Reads one Atom from the pinned ATP AtomCore at the chain's finalized block and returns its recorded facts with block evidence. The locator must name the pinned chain and AtomCore exactly; any other deployment is refused before any chain call. Grants no authority: it approves, signs and submits nothing, and its result is an observation, never a permission.",
+      "inputSchema": {
+        "file": "atp_get_atom.input.json",
+        "sha256": "55383aa7ac4ee955d66eea9e25e2e452bf10dd406ec1decbabf4f29ff8ca6786"
+      },
+      "name": "atp_get_atom",
+      "outputSchema": {
+        "file": "atp_get_atom.output.json",
+        "sha256": "f3fb4a348948719085f0088746a97bdc298ae95d65241bf3da69fee51966faac"
+      },
+      "requiredScope": "atp:read",
+      "riskClass": "READ",
+      "title": "Read ATP Atom"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Resolves an application-issued sessionRef through the caller's owning application, which decides whether the caller may see it, then reads that DelegationManager session at the finalized block. Raw on-chain session ids are not accepted because visibility is an application decision. Session facts describe on-chain bounds only. Grants no authority: it approves, signs and submits nothing, and its result is an observation, never a permission.",
+      "inputSchema": {
+        "file": "atp_get_delegation_session.input.json",
+        "sha256": "9502e45a3cc9493c33f8a3a83af1bac256acdad71e14abd5703a0253993a8726"
+      },
+      "name": "atp_get_delegation_session",
+      "outputSchema": {
+        "file": "atp_get_delegation_session.output.json",
+        "sha256": "3e94bb76b926615492047316efbd22bed043251675d4c0122fa5d0c410916e75"
+      },
+      "requiredScope": "atp:read",
+      "riskClass": "READ",
+      "title": "Read delegation session"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Returns what the caller's owning application ledger reports about one approved job: action, observation kind and identifiers. Ledger state is not canonical ATP state. Grants no authority: it approves, signs and submits nothing, and its result is an observation, never a permission.",
+      "inputSchema": {
+        "file": "atp_get_execution_attempt.input.json",
+        "sha256": "b190cf3fd678e19ffc0d0a03eead30bb41b1c387d9945f93d60d761f4c108615"
+      },
+      "name": "atp_get_execution_attempt",
+      "outputSchema": {
+        "file": "atp_get_execution_attempt.output.json",
+        "sha256": "cecbb32b2b6b163057dcea581dff9f6141559d1480a72f2e3b9897df89e4c1f8"
+      },
+      "requiredScope": "atp:read",
+      "riskClass": "READ",
+      "title": "Read execution attempt"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Asks the caller's owning application backend to re-check and simulate the exact action of one approved job and returns the simulation observation. A passing simulation does not authorize execution and does not predict on-chain success. Disabled unless the operator enables preflight. Grants no authority: it approves, signs and submits nothing, and its result is an observation, never a permission.",
+      "inputSchema": {
+        "file": "atp_simulate_authorized_action.input.json",
+        "sha256": "b190cf3fd678e19ffc0d0a03eead30bb41b1c387d9945f93d60d761f4c108615"
+      },
+      "name": "atp_simulate_authorized_action",
+      "outputSchema": {
+        "file": "atp_simulate_authorized_action.output.json",
+        "sha256": "b32ff3519f3ac12e2058b0706e6d7ba8c2410324212a21287e7dfc916af6112c"
+      },
+      "requiredScope": "atp:preflight",
+      "riskClass": "PREFLIGHT",
+      "title": "Simulate authorized action"
+    },
+    {
+      "annotations": {
+        "destructiveHint": true,
+        "idempotentHint": false,
+        "openWorldHint": true,
+        "readOnlyHint": false
+      },
+      "description": "Asks the caller's owning application backend to execute one job it already approved, identified only by jobRef, with a caller replay identifier. The backend re-validates everything and owns idempotency; this server never retries. The result is the ledger observation at request time, never a success claim; an unknown outcome is RECONCILIATION_REQUIRED. Disabled unless the operator enables execution. Accepts no amount, payee, wallet, transaction data or signature, and the OAuth scope is not ATP authority.",
+      "inputSchema": {
+        "file": "atp_request_authorized_execution.input.json",
+        "sha256": "23c8826f4bbc58391e54a3c275da43d2e042804dd9340fa35e8916435056f04a"
+      },
+      "name": "atp_request_authorized_execution",
+      "outputSchema": {
+        "file": "atp_request_authorized_execution.output.json",
+        "sha256": "4fdd63527745966f857a782216ffde8918c713e817e902a13c18f3bf2fc7752f"
+      },
+      "requiredScope": "atp:execute",
+      "riskClass": "EXECUTE",
+      "title": "Request authorized execution"
+    },
+    {
+      "annotations": {
+        "destructiveHint": false,
+        "idempotentHint": true,
+        "openWorldHint": false,
+        "readOnlyHint": true
+      },
+      "description": "Returns the owning application ledger observation for one job and, only when the ledger reports CONFIRMED with an Atom id, an independent AtomCore readback at the finalized block. Ledger CONFIRMED without ATOM_OBSERVED is not canonical proof; SUBMITTED is not finalized; ATP AtomState FINALIZED is distinct from chain finality of the evidence block. Grants no authority: it approves, signs and submits nothing, and its result is an observation, never a permission.",
+      "inputSchema": {
+        "file": "atp_get_execution_result.input.json",
+        "sha256": "b190cf3fd678e19ffc0d0a03eead30bb41b1c387d9945f93d60d761f4c108615"
+      },
+      "name": "atp_get_execution_result",
+      "outputSchema": {
+        "file": "atp_get_execution_result.output.json",
+        "sha256": "bd3df57fbf47e22594ff34c39d960e4de05eda4c89583af345c50bf064b46d68"
+      },
+      "requiredScope": "atp:read",
+      "riskClass": "READ",
+      "title": "Read execution result"
+    }
+  ]
+}

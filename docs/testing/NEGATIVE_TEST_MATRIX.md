@@ -1,37 +1,37 @@
 # Negative and Integration Test Matrix
 
-**All tests below are specifications, not PASS results.** Blocked requests must produce **zero unauthorized job, signer and on-chain effects**.
+**Status as of 2026-11-13.** `IMPLEMENTED_TESTED` means a committed test passes against in-memory fakes (see [README](README.md)); it is not a live, deployed or end-to-end result. `PARTIAL` names what is and is not covered. `NOT PROVABLE IN MCP` rows belong to the owning backend, the signer or the ATP contracts: MCP holds no signer, ledger or session decision, so the repository can only prove what MCP itself does. Test paths are relative to `tests/`. Blocked requests must produce **zero chain calls and zero backend calls** from MCP (asserted); zero signer and ledger effects are the owners' to prove.
 
-| ID | Fault / attack | Required result |
-| --- | --- | --- |
-| MCP-01 | Unsupported pre-2026 handshake/version or missing per-request metadata | Protocol error; zero tool calls |
-| MCP-02 | Oversized body, incorrect content type or Origin/Host | Reject before dispatch |
-| MCP-03 | Unknown tool, additional schema fields or invalid Atom locator | Strict error, no adapter call |
-| MCP-04 | Poisoned tool description or data text | Fixed tool registry unaffected |
-| AUTH-01 | Missing, expired, forged issuer or wrong-audience token | Reject; never pass token downstream |
-| AUTH-02 | Read-scoped token calling execute | Reject before application access |
-| TEN-01 | Cross-tenant job lookup or wrong application client | No details leaked or signer invoked |
-| TEN-02 | Forged Root/account fields; same Root in another application | No inference of ownership |
-| POL-01 | Revoked/expired session or changed epoch | No new send |
-| POL-02 | Missing action bit; delegate/executor mismatch | No new send |
-| POL-03 | Wrong chain/Core/token/counterparty/config or hash | No new send |
-| POL-04 | Caps exceeded; zero value misinterpreted as unlimited | No new send |
-| POL-05 | Strict deadline boundary; wrong Atom state | No new send |
-| POL-06 | Delegated completion against `ROOT_ONLY` | No escrow release |
-| COM-01 | CAEM MATERIALIZABLE without Root-approved terms | No execution |
-| COM-02 | Changed payee Root or amount after approved artifact | No execution |
-| APP-01 | Dashboard missing integration contract | BLOCKED_INTEGRATION |
-| APP-02 | MCP attempts direct signer `/attempts` access | No tool/path/credential |
-| JOB-01 | Two concurrent requests for same job | At most one outbound attempt |
-| JOB-02 | Different MCP request IDs for same commercial effect | No duplicate Atom |
-| JOB-03 | Timeout after signer receives job | Reconcile; no blind retry |
-| JOB-04 | Privy ambiguous bundle, no tx hash | Preserve unknown outcome |
-| JOB-05 | Unfinalized receipt reorg | Never mark FINALIZED |
-| JOB-06 | Indexer stale despite confirmed Core event | Canonical read wins |
-| SEC-01 | SSRF, URL redirects, metadata IP and DNS rebinding | No arbitrary egress |
-| SEC-02 | Secret/token/lease/signature in error, output or log | Redact and reject leakage |
-| SEC-03 | Signer policy hash or owner quorum mismatch | Signer rejects independently |
-| SEC-04 | Flood, cancellation, repeated timeouts | Bounded work; no extra send |
-| OPS-01 | Disabled execution feature flags | All write requests denied |
+| ID | Fault / attack | Required result | Status | Evidence (test file) / what MCP proves |
+| --- | --- | --- | --- | --- |
+| MCP-01 | Unsupported pre-2026 handshake/version or missing per-request metadata | Protocol error; zero tool calls | `IMPLEMENTED_TESTED` (version); `PARTIAL` (missing metadata) | `contracts/http-surface.test.ts` and `integration/e2e-execution.test.ts`: pre-2026 `initialize` gets 400 / `-32022`, legacy SDK client fails to connect, zero tool calls and zero server instances. Missing-metadata variants are left to the SDK and not separately tested. |
+| MCP-02 | Oversized body, incorrect content type or Origin/Host | Reject before dispatch | `IMPLEMENTED_TESTED` | `contracts/http-surface.test.ts` (413 honest/lying/chunked, 415, Host tricks, Origin including `null`, CORS preflight), `integration/e2e-node-entry.test.ts` (over-limit body answered by the app's guard through the Node entry) |
+| MCP-03 | Unknown tool, additional schema fields or invalid Atom locator | Strict error, no adapter call | `IMPLEMENTED_TESTED` | `contracts/tools-inputs.test.ts`, `contracts/tools-modern-era.test.ts` (unknown tool is a protocol error), `security/policy-matrix.test.ts` (MCP-03 locator rows) |
+| MCP-04 | Poisoned tool description or data text | Fixed tool registry unaffected | `IMPLEMENTED_TESTED` | `contracts/tools-semantics.test.ts` ("poisoned data"), `contracts/tools-catalog.test.ts` |
+| AUTH-01 | Missing, expired, forged issuer or wrong-audience token | Reject; never pass token downstream | `IMPLEMENTED_TESTED` | `security/auth-denial.test.ts`, `security/auth-handoff.test.ts`, `security/egress-backend.test.ts` (token absent from outbound requests) |
+| AUTH-02 | Read-scoped token calling execute | Reject before application access | `IMPLEMENTED_TESTED` | `security/policy-matrix.test.ts`, `security/policy-table.test.ts` |
+| TEN-01 | Cross-tenant job lookup or wrong application client | No details leaked or signer invoked | `PARTIAL` | MCP proves: application comes from the registry; wrong application never reaches the other backend; backend `REFERENCE_NOT_ACCESSIBLE` passes through with no detail (`security/policy-matrix.test.ts`, `integration/backend-errors.test.ts`). **NOT PROVABLE IN MCP:** that a backend actually denies another tenant's job. |
+| TEN-02 | Forged Root/account fields; same Root in another application | No inference of ownership | `PARTIAL` | Forged fields are rejected by strict inputs with zero calls (`security/policy-matrix.test.ts`); MCP never links accounts by wallet. Ownership inference is the backend's. |
+| POL-01 | Revoked/expired session or changed epoch | No new send | `PARTIAL` | MCP proves the read reports `active: false` / `epochCurrent: false` correctly (`integration/chain-reader-session.test.ts`). **NOT PROVABLE IN MCP:** that no new send happens (backend/signer); a revocation not yet finalized is invisible to a finalized-block read. |
+| POL-02 | Missing action bit; delegate/executor mismatch | No new send | `NOT PROVABLE IN MCP` | Action bits are decoded and unknown bits fail closed (`integration/chain-reader-session.test.ts`); the send decision is the signer's and the contracts'. |
+| POL-03 | Wrong chain/Core/token/counterparty/config or hash | No new send | `PARTIAL` | Wrong chain, Core, config id, protocol version and runtime hash are refused with zero calls (`security/policy-table.test.ts`, `integration/chain-reader-failures.test.ts`). Token and counterparty checks: backend/signer. |
+| POL-04 | Caps exceeded; zero value misinterpreted as unlimited | No new send | `NOT PROVABLE IN MCP` | Caps are reported verbatim, zero uninterpreted (`integration/chain-reader-session.test.ts`); enforcement is contract/signer. |
+| POL-05 | Strict deadline boundary; wrong Atom state | No new send | `NOT PROVABLE IN MCP` | MCP reports Atom state only; guards live in the contracts. |
+| POL-06 | Delegated completion against `ROOT_ONLY` | No escrow release | `PARTIAL` | No MCP tool can request completion (`JOB_ACTIONS` is `PAY`, `ACCEPT`; catalog has no completion tool; `contracts/tools-catalog.test.ts`). The contract-level rule is ATP's. |
+| COM-01 | CAEM MATERIALIZABLE without Root-approved terms | No execution | `IMPLEMENTED_TESTED` | `security/policy-matrix.test.ts`: no argument can carry CAEM flags or commercial terms |
+| COM-02 | Changed payee Root or amount after approved artifact | No execution | `NOT PROVABLE IN MCP` | MCP accepts no payee, amount or terms; the approved artifact lives in the backend. |
+| APP-01 | Dashboard missing integration contract | BLOCKED_INTEGRATION | `IMPLEMENTED_TESTED` | `integration/backend-http.test.ts`, `security/policy-matrix.test.ts` |
+| APP-02 | MCP attempts direct signer `/attempts` access | No tool/path/credential | `IMPLEMENTED_TESTED` | `security/policy-matrix.test.ts`, `security/egress-backend.test.ts` (only five fixed paths on the configured origin) |
+| JOB-01 | Two concurrent requests for same job | At most one outbound attempt | `PARTIAL` | MCP makes exactly one backend call per request, no retry, no state (`contracts/tools-semantics.test.ts`). **NOT PROVABLE IN MCP:** single effect across concurrent requests (backend ledger). |
+| JOB-02 | Different MCP request IDs for same commercial effect | No duplicate Atom | `NOT PROVABLE IN MCP` | `requestId` is a replay key only; duplicate suppression belongs to the backend ledger. |
+| JOB-03 | Timeout after signer receives job | Reconcile; no blind retry | `PARTIAL` | MCP maps every post-send failure to `RECONCILIATION_REQUIRED`, one request (`integration/backend-execute.test.ts`). Reconciliation itself is the backend's. |
+| JOB-04 | Privy ambiguous bundle, no tx hash | Preserve unknown outcome | `PARTIAL` | A backend `RECONCILIATION_REQUIRED` observation/409 is relayed unchanged (`integration/backend-execute.test.ts`). Privy-level ambiguity is signer-owned. |
+| JOB-05 | Unfinalized receipt reorg | Never mark FINALIZED | `PARTIAL` | Reads only the finalized block and refuses a replaced observation block (`integration/chain-reader-failures.test.ts`, fake RPC). **No real reorg was exercised.** |
+| JOB-06 | Indexer stale despite confirmed Core event | Canonical read wins | `IMPLEMENTED_TESTED` | `contracts/tools-semantics.test.ts`: ledger `CONFIRMED` with the Atom not observed at the finalized block is reported as `ATOM_NOT_OBSERVED_AT_FINALIZED_BLOCK`; a chain failure is `UNAVAILABLE`, never an upgrade. |
+| SEC-01 | SSRF, URL redirects, metadata IP and DNS rebinding | No arbitrary egress | `PARTIAL` | Fixed paths, `redirect: "error"`, foreign-origin response rejected, hostile references rejected before I/O (`security/egress-backend.test.ts`). **Not implemented in code:** rejection of private or metadata IP ranges, DNS-rebinding pinning for the configured hosts (deployment egress policy required). |
+| SEC-02 | Secret/token/lease/signature in error, output or log | Redact and reject leakage | `IMPLEMENTED_TESTED` | `security/redaction-audit.test.ts`, `contracts/tools-semantics.test.ts` (output safety), `security/egress-backend.test.ts`, `security/auth-config.test.ts`, `integration/e2e-reads.test.ts` and `e2e-execution.test.ts` (leak scan of every response and audit line) |
+| SEC-03 | Signer policy hash or owner quorum mismatch | Signer rejects independently | `NOT PROVABLE IN MCP` | Signer-owned. |
+| SEC-04 | Flood, cancellation, repeated timeouts | Bounded work; no extra send | `PARTIAL` | Token bucket, body and input limits, timeouts, cancellation before dispatch make zero downstream calls (`integration/backend-runtime.test.ts`, `integration/e2e-rate-limit.test.ts`, `contracts/http-surface.test.ts`, `contracts/tools-semantics.test.ts`). Limiter is per process. |
+| OPS-01 | Disabled execution feature flags | All write requests denied | `IMPLEMENTED_TESTED` | `security/policy-matrix.test.ts`, `security/policy-table.test.ts`, `integration/backend-runtime.test.ts` |
 
-Stages: **unit** → **MCP protocol contract** → **application adapter contract** → **adversarial tests** → **authorized testnet E2E** → **soak and operational drills**. Live execution tests require explicit owner approval, controlled wallets and current deployment pins. Record exact commands, fixture IDs, transaction hashes and finality evidence; avoid real customer data or secrets.
+Stages: **unit** (done) → **MCP protocol contract** (done, in process) → **application adapter contract** (MCP side done against a fake; no real backend) → **adversarial tests** (done for MCP's own surface) → **authorized testnet E2E** (not run) → **soak and operational drills** (not run). Live execution tests require explicit owner approval, controlled wallets and current deployment pins. Record exact commands, fixture IDs, transaction hashes and finality evidence; avoid real customer data or secrets.

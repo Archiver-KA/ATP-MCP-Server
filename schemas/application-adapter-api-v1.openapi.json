@@ -1,0 +1,1004 @@
+{
+  "openapi": "3.1.0",
+  "jsonSchemaDialect": "https://spec.openapis.org/oas/3.1/dialect/base",
+  "info": {
+    "title": "ATP MCP Application Adapter API v1",
+    "version": "1.0.0-proposal",
+    "description": "STATUS: DESIGN_PROPOSAL. This contract is NOT implemented by any application today (neither sinera-app nor ATP-Dashboard-Client exposes it) and it does NOT authorize anything: no route, role, table, credential or execution path exists by virtue of this document. The owning application team must implement, review and approve it before the ATP MCP server is configured to call it.\n\nScope: the minimal service-to-service contract an owning application backend would expose to the ATP MCP server. The Sinera signer Worker endpoint `POST /attempts` (and its {jobId, leaseToken} input) is OUT OF SCOPE: MCP never calls it, never holds its caller token and never sees a lease. The backend keeps sole ownership of account resolution, job ownership, idempotency, claims, leases, the signer hand-off and reconciliation.\n\nAuthentication: `Authorization: Bearer <per-application service credential>` issued by the owning backend to the MCP deployment (one credential per application, never shared, never the MCP user's OAuth token). `X-ATP-MCP-Request-Id` is a correlation id for logs only.\n\nNormative backend obligations (MUST):\n1. Resolve `caller` → account server-side; never trust tenancy/Root/wallet/action from the request.\n2. A reference that is not owned by the resolved account and a reference that does not exist are indistinguishable: both return 403 REFERENCE_NOT_ACCESSIBLE with identical body and comparable latency.\n3. `jobs/execute` is idempotent per job: repeating it for the same job returns the same authoritative JobObservation and never creates a second claim, attempt or commercial intent. `requestId` is a replay key only; a reused `requestId` with a different `jobRef` is rejected with 409 REQUEST_ID_CONFLICT and has no effect.\n4. Responses never contain lease tokens, calldata, signatures, private keys, provider/internal ids, raw upstream bodies or stack traces. Responses use exactly the schemas below (no additional properties).\n5. An unknown or ambiguous execution outcome is reported as kind RECONCILIATION_REQUIRED (or HTTP 409 RECONCILIATION_REQUIRED), never as NO_EFFECT.\n6. Every 200 response echoes the requested jobRef/sessionRef exactly; the client rejects a mismatch as a confused-deputy signal.\n7. No redirects. Responses are `application/json` UTF-8, at most 64 KiB.\n\nClient behaviour (ATP MCP server): no retries on jobs/execute; any failure after the request may have left the client (timeout, abort, network error, 5xx, invalid/oversized body) is treated as RECONCILIATION_REQUIRED. Read operations are not retried automatically either.\n\nError envelope `{ \"error\": { \"code\", \"retryable\" } }` — each code is bound to one HTTP status; a mismatched pair is a contract violation.\n\n| code | HTTP | MCP category / reason (read ops) | MCP category on jobs/execute |\n| --- | --- | --- | --- |\n| INVALID_REQUEST | 400 | INVALID_INPUT / BACKEND_REQUEST_INVALID | INVALID_INPUT |\n| SERVICE_UNAUTHENTICATED | 401 | DEPENDENCY_UNAVAILABLE / BACKEND_SERVICE_AUTH_FAILED | DEPENDENCY_UNAVAILABLE |\n| SERVICE_FORBIDDEN | 403 | DEPENDENCY_UNAVAILABLE / BACKEND_SERVICE_AUTH_FAILED | DEPENDENCY_UNAVAILABLE |\n| CALLER_NOT_LINKED | 403 | FORBIDDEN / CALLER_NOT_LINKED | FORBIDDEN |\n| REFERENCE_NOT_ACCESSIBLE | 403 | FORBIDDEN / REFERENCE_NOT_ACCESSIBLE | FORBIDDEN |\n| REQUEST_ID_CONFLICT | 409 | INVALID_INPUT / REQUEST_ID_REUSED | INVALID_INPUT |\n| STALE_STATE | 409 | STALE_STATE / BACKEND_STALE_STATE | STALE_STATE |\n| RECONCILIATION_REQUIRED | 409 | RECONCILIATION_REQUIRED / BACKEND_RECONCILIATION_REQUIRED | RECONCILIATION_REQUIRED |\n| BLOCKED_INTEGRATION | 422 | BLOCKED_INTEGRATION / BACKEND_BLOCKED_INTEGRATION | BLOCKED_INTEGRATION |\n| BLOCKED_AUTHORITY | 422 | BLOCKED_AUTHORITY / BACKEND_BLOCKED_AUTHORITY | BLOCKED_AUTHORITY |\n| BLOCKED_POLICY | 422 | BLOCKED_POLICY / BACKEND_BLOCKED_POLICY | BLOCKED_POLICY |\n| RATE_LIMITED | 429 | RATE_LIMITED / BACKEND_RATE_LIMITED | RATE_LIMITED |\n| INTERNAL_ERROR | 500 | DEPENDENCY_UNAVAILABLE / BACKEND_UNAVAILABLE | RECONCILIATION_REQUIRED |\n| UNAVAILABLE | 503 | DEPENDENCY_UNAVAILABLE / BACKEND_UNAVAILABLE | RECONCILIATION_REQUIRED |\n\nPROPOSED mapping from existing Sinera producer state to JobObservation.kind — for the Sinera owners to confirm; NOT implemented by Sinera.\nProducer state names verified against sinera-app migrations 20261103160000_agent_execution_controls.sql (application_agent_execution_jobs.state in CLAIMED|HELD|DONE, action in PAY|ACCEPT, unique(payment_request_id, action), last_outcome ~ '^[A-Z][A-Z_]{2,63}$'), 20261104100000_agent_execution_attempts.sql (application_agent_execution_attempts.state in RECORDED|SUBMITTED|CONFIRMED|FAILED|AMBIGUOUS|NO_EFFECT; transitions RECORDED→SUBMITTED|FAILED|AMBIGUOUS, SUBMITTED→CONFIRMED|FAILED|AMBIGUOUS, AMBIGUOUS→CONFIRMED|FAILED|NO_EFFECT, FAILED→NO_EFFECT; CONFIRMED requires transaction_hash) and 20261105100000_agent_job_retry_backoff.sql (RETRY re-claims as CLAIMED; RETRY at claims >= 5 becomes HELD/RETRY_LIMIT).\n\n| Producer evidence (latest attempt for the job/action wins over job state) | JobObservation.kind |\n| --- | --- |\n| job CLAIMED, no attempt row | QUEUED |\n| job HELD (incl. last_outcome RETRY_LIMIT), no open/confirmed attempt | HELD |\n| attempt RECORDED or SUBMITTED | SUBMITTED |\n| attempt AMBIGUOUS | RECONCILIATION_REQUIRED |\n| attempt FAILED not yet reconciled to NO_EFFECT (PROPOSED: FAILED alone does not prove no effect, since FAILED→NO_EFFECT is a separate reconciliation step) | RECONCILIATION_REQUIRED |\n| attempt CONFIRMED (transactionHash set) | CONFIRMED |\n| attempt NO_EFFECT (directly or FAILED→NO_EFFECT after reconciliation) | NO_EFFECT |\n| backend refused the job (not eligible, not approved, revoked binding, kill switch) without any attempt | REJECTED |\n\nupstreamCode carries the producer's own code (e.g. job.last_outcome or the signer result code), which already satisfies ^[A-Z][A-Z_]{2,63}$. Precedence when evidence conflicts: RECONCILIATION_REQUIRED > CONFIRMED > SUBMITTED > NO_EFFECT > HELD > QUEUED."
+  },
+  "servers": [
+    {
+      "url": "https://{backendOrigin}",
+      "variables": {
+        "backendOrigin": {
+          "default": "backend.invalid",
+          "description": "Operator-configured origin of the owning application backend."
+        }
+      }
+    }
+  ],
+  "security": [
+    {
+      "serviceBearer": []
+    }
+  ],
+  "paths": {
+    "/atp-mcp/v1/sessions/resolve": {
+      "post": {
+        "operationId": "resolveSession",
+        "summary": "Resolve a session reference owned by the caller to its ATP session id.",
+        "description": "Returns the chain id and DelegationManager session id bound to sessionRef for the caller's account. Observation only: the MCP server independently reads the session on-chain.",
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveSessionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Observation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionBinding"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error envelope. Allowed codes for HTTP 400: INVALID_REQUEST.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error envelope. Allowed codes for HTTP 401: SERVICE_UNAUTHENTICATED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error envelope. Allowed codes for HTTP 403: SERVICE_FORBIDDEN, CALLER_NOT_LINKED, REFERENCE_NOT_ACCESSIBLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error envelope. Allowed codes for HTTP 409: STALE_STATE, RECONCILIATION_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error envelope. Allowed codes for HTTP 422: BLOCKED_INTEGRATION, BLOCKED_AUTHORITY, BLOCKED_POLICY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error envelope. Allowed codes for HTTP 429: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error envelope. Allowed codes for HTTP 500: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error envelope. Allowed codes for HTTP 503: UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/atp-mcp/v1/jobs/attempt": {
+      "post": {
+        "operationId": "getExecutionAttempt",
+        "summary": "Observe the current attempt state of a job owned by the caller.",
+        "description": "Read-only. No claim, no lease, no side effect.",
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Observation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobObservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error envelope. Allowed codes for HTTP 400: INVALID_REQUEST.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error envelope. Allowed codes for HTTP 401: SERVICE_UNAUTHENTICATED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error envelope. Allowed codes for HTTP 403: SERVICE_FORBIDDEN, CALLER_NOT_LINKED, REFERENCE_NOT_ACCESSIBLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error envelope. Allowed codes for HTTP 409: STALE_STATE, RECONCILIATION_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error envelope. Allowed codes for HTTP 422: BLOCKED_INTEGRATION, BLOCKED_AUTHORITY, BLOCKED_POLICY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error envelope. Allowed codes for HTTP 429: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error envelope. Allowed codes for HTTP 500: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error envelope. Allowed codes for HTTP 503: UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/atp-mcp/v1/jobs/simulate": {
+      "post": {
+        "operationId": "simulateAuthorizedAction",
+        "summary": "Run the backend's exact-action preflight/simulation for a job owned by the caller.",
+        "description": "Read-only observation. wouldSucceed=true is never a permission; the protected execution path re-checks everything at submission.",
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Observation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PreflightObservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error envelope. Allowed codes for HTTP 400: INVALID_REQUEST.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error envelope. Allowed codes for HTTP 401: SERVICE_UNAUTHENTICATED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error envelope. Allowed codes for HTTP 403: SERVICE_FORBIDDEN, CALLER_NOT_LINKED, REFERENCE_NOT_ACCESSIBLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error envelope. Allowed codes for HTTP 409: STALE_STATE, RECONCILIATION_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error envelope. Allowed codes for HTTP 422: BLOCKED_INTEGRATION, BLOCKED_AUTHORITY, BLOCKED_POLICY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error envelope. Allowed codes for HTTP 429: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error envelope. Allowed codes for HTTP 500: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error envelope. Allowed codes for HTTP 503: UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/atp-mcp/v1/jobs/execute": {
+      "post": {
+        "operationId": "requestAuthorizedExecution",
+        "summary": "Request the backend's existing, approved execution workflow for a job owned by the caller.",
+        "description": "Idempotent per job (obligation 3). The backend performs its own claim, session check, simulation, policy and kill-switch checks; it may refuse with an error or answer kind REJECTED/HELD. It never returns signing material.",
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ExecuteRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Observation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobObservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error envelope. Allowed codes for HTTP 400: INVALID_REQUEST.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error envelope. Allowed codes for HTTP 401: SERVICE_UNAUTHENTICATED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error envelope. Allowed codes for HTTP 403: SERVICE_FORBIDDEN, CALLER_NOT_LINKED, REFERENCE_NOT_ACCESSIBLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error envelope. Allowed codes for HTTP 409: REQUEST_ID_CONFLICT, STALE_STATE, RECONCILIATION_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error envelope. Allowed codes for HTTP 422: BLOCKED_INTEGRATION, BLOCKED_AUTHORITY, BLOCKED_POLICY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error envelope. Allowed codes for HTTP 429: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error envelope. Allowed codes for HTTP 500: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error envelope. Allowed codes for HTTP 503: UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/atp-mcp/v1/jobs/result": {
+      "post": {
+        "operationId": "getExecutionResult",
+        "summary": "Observe the latest result of a job owned by the caller.",
+        "description": "Read-only. CONFIRMED requires transactionHash; the MCP server verifies chain facts independently.",
+        "security": [
+          {
+            "serviceBearer": []
+          }
+        ],
+        "parameters": [
+          {
+            "$ref": "#/components/parameters/CorrelationId"
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/JobRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Observation.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/JobObservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Error envelope. Allowed codes for HTTP 400: INVALID_REQUEST.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Error envelope. Allowed codes for HTTP 401: SERVICE_UNAUTHENTICATED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Error envelope. Allowed codes for HTTP 403: SERVICE_FORBIDDEN, CALLER_NOT_LINKED, REFERENCE_NOT_ACCESSIBLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Error envelope. Allowed codes for HTTP 409: STALE_STATE, RECONCILIATION_REQUIRED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Error envelope. Allowed codes for HTTP 422: BLOCKED_INTEGRATION, BLOCKED_AUTHORITY, BLOCKED_POLICY.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Error envelope. Allowed codes for HTTP 429: RATE_LIMITED.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Error envelope. Allowed codes for HTTP 500: INTERNAL_ERROR.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Error envelope. Allowed codes for HTTP 503: UNAVAILABLE.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorEnvelope"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "serviceBearer": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Per-application service credential issued by the owning backend to the MCP deployment. Never the MCP user's token; never the signer caller token."
+      }
+    },
+    "parameters": {
+      "CorrelationId": {
+        "name": "x-atp-mcp-request-id",
+        "in": "header",
+        "required": true,
+        "description": "Correlation id for logs (X-ATP-MCP-Request-Id). Not an idempotency key.",
+        "schema": {
+          "type": "string",
+          "format": "uuid",
+          "maxLength": 36
+        }
+      }
+    },
+    "schemas": {
+      "CallerAssertion": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "issuer",
+          "subject",
+          "clientId"
+        ],
+        "description": "Assertion of the MCP caller identity, verified by the MCP resource server from its own OAuth token. It is NOT a credential and NOT the MCP bearer token (which is never forwarded). The backend MUST resolve (issuer, subject, clientId) to an account server-side using its own linking records and MUST NOT accept tenancy, Root, wallet or action fields from the request.",
+        "properties": {
+          "issuer": {
+            "type": "string",
+            "pattern": "^[\\x21-\\x7e]{1,255}$",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "subject": {
+            "type": "string",
+            "pattern": "^[\\x21-\\x7e]{1,255}$",
+            "minLength": 1,
+            "maxLength": 255
+          },
+          "clientId": {
+            "type": "string",
+            "pattern": "^[\\x21-\\x7e]{1,255}$",
+            "minLength": 1,
+            "maxLength": 255
+          }
+        }
+      },
+      "ResolveSessionRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "caller",
+          "sessionRef"
+        ],
+        "properties": {
+          "caller": {
+            "$ref": "#/components/schemas/CallerAssertion"
+          },
+          "sessionRef": {
+            "type": "string",
+            "pattern": "^(?=.{1,128}$)[A-Za-z0-9][A-Za-z0-9_:-]*(?:\\.[A-Za-z0-9_:-]+)*$",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Opaque, non-secret reference to a Root-created ATP session known to the backend for the caller's account."
+          }
+        }
+      },
+      "JobRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "caller",
+          "jobRef"
+        ],
+        "properties": {
+          "caller": {
+            "$ref": "#/components/schemas/CallerAssertion"
+          },
+          "jobRef": {
+            "type": "string",
+            "pattern": "^(?=.{1,128}$)[A-Za-z0-9][A-Za-z0-9_:-]*(?:\\.[A-Za-z0-9_:-]+)*$",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Opaque, non-secret reference to an already-approved job owned by the caller's account. Never a lease token or internal id."
+          }
+        }
+      },
+      "ExecuteRequest": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "caller",
+          "jobRef",
+          "requestId"
+        ],
+        "properties": {
+          "caller": {
+            "$ref": "#/components/schemas/CallerAssertion"
+          },
+          "jobRef": {
+            "type": "string",
+            "pattern": "^(?=.{1,128}$)[A-Za-z0-9][A-Za-z0-9_:-]*(?:\\.[A-Za-z0-9_:-]+)*$",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Opaque, non-secret reference to an already-approved job owned by the caller's account. Never a lease token or internal id."
+          },
+          "requestId": {
+            "type": "string",
+            "pattern": "^(?=.{8,128}$)[A-Za-z0-9][A-Za-z0-9_:-]*(?:\\.[A-Za-z0-9_:-]+)*$",
+            "minLength": 8,
+            "maxLength": 128,
+            "description": "MCP replay key only. Not job identity, not ATP intentSalt, not a nonce, not a lease."
+          }
+        }
+      },
+      "SessionBinding": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "sessionRef",
+          "chainId",
+          "sessionId"
+        ],
+        "properties": {
+          "sessionRef": {
+            "type": "string",
+            "pattern": "^(?=.{1,128}$)[A-Za-z0-9][A-Za-z0-9_:-]*(?:\\.[A-Za-z0-9_:-]+)*$",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Opaque, non-secret reference to a Root-created ATP session known to the backend for the caller's account."
+          },
+          "chainId": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 4294967295
+          },
+          "sessionId": {
+            "type": "string",
+            "pattern": "^0x[0-9a-f]{64}$",
+            "minLength": 66,
+            "maxLength": 66
+          }
+        }
+      },
+      "JobObservation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "jobRef",
+          "action",
+          "kind",
+          "upstreamCode",
+          "atomId",
+          "transactionHash",
+          "observedAt"
+        ],
+        "description": "Normalized observation of an application-owned job. kind classifies what the owning ledger reported; it is not a ledger state. kind CONFIRMED requires a non-null transactionHash.",
+        "properties": {
+          "jobRef": {
+            "type": "string",
+            "pattern": "^(?=.{1,128}$)[A-Za-z0-9][A-Za-z0-9_:-]*(?:\\.[A-Za-z0-9_:-]+)*$",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Opaque, non-secret reference to an already-approved job owned by the caller's account. Never a lease token or internal id."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "PAY",
+              "ACCEPT"
+            ]
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "QUEUED",
+              "HELD",
+              "SUBMITTED",
+              "RECONCILIATION_REQUIRED",
+              "CONFIRMED",
+              "NO_EFFECT",
+              "REJECTED"
+            ],
+            "description": "PROPOSED mapping from existing Sinera producer state to JobObservation.kind — for the Sinera owners to confirm; NOT implemented by Sinera.\nProducer state names verified against sinera-app migrations 20261103160000_agent_execution_controls.sql (application_agent_execution_jobs.state in CLAIMED|HELD|DONE, action in PAY|ACCEPT, unique(payment_request_id, action), last_outcome ~ '^[A-Z][A-Z_]{2,63}$'), 20261104100000_agent_execution_attempts.sql (application_agent_execution_attempts.state in RECORDED|SUBMITTED|CONFIRMED|FAILED|AMBIGUOUS|NO_EFFECT; transitions RECORDED→SUBMITTED|FAILED|AMBIGUOUS, SUBMITTED→CONFIRMED|FAILED|AMBIGUOUS, AMBIGUOUS→CONFIRMED|FAILED|NO_EFFECT, FAILED→NO_EFFECT; CONFIRMED requires transaction_hash) and 20261105100000_agent_job_retry_backoff.sql (RETRY re-claims as CLAIMED; RETRY at claims >= 5 becomes HELD/RETRY_LIMIT).\n\n| Producer evidence (latest attempt for the job/action wins over job state) | JobObservation.kind |\n| --- | --- |\n| job CLAIMED, no attempt row | QUEUED |\n| job HELD (incl. last_outcome RETRY_LIMIT), no open/confirmed attempt | HELD |\n| attempt RECORDED or SUBMITTED | SUBMITTED |\n| attempt AMBIGUOUS | RECONCILIATION_REQUIRED |\n| attempt FAILED not yet reconciled to NO_EFFECT (PROPOSED: FAILED alone does not prove no effect, since FAILED→NO_EFFECT is a separate reconciliation step) | RECONCILIATION_REQUIRED |\n| attempt CONFIRMED (transactionHash set) | CONFIRMED |\n| attempt NO_EFFECT (directly or FAILED→NO_EFFECT after reconciliation) | NO_EFFECT |\n| backend refused the job (not eligible, not approved, revoked binding, kill switch) without any attempt | REJECTED |\n\nupstreamCode carries the producer's own code (e.g. job.last_outcome or the signer result code), which already satisfies ^[A-Z][A-Z_]{2,63}$. Precedence when evidence conflicts: RECONCILIATION_REQUIRED > CONFIRMED > SUBMITTED > NO_EFFECT > HELD > QUEUED."
+          },
+          "upstreamCode": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z_]{2,63}$",
+            "minLength": 3,
+            "maxLength": 64
+          },
+          "atomId": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^0x[0-9a-f]{64}$",
+                "minLength": 66,
+                "maxLength": 66
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "transactionHash": {
+            "oneOf": [
+              {
+                "type": "string",
+                "pattern": "^0x[0-9a-f]{64}$",
+                "minLength": 66,
+                "maxLength": 66
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$",
+            "maxLength": 40
+          }
+        },
+        "if": {
+          "properties": {
+            "kind": {
+              "const": "CONFIRMED"
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "transactionHash": {
+              "type": "string",
+              "pattern": "^0x[0-9a-f]{64}$",
+              "minLength": 66,
+              "maxLength": 66
+            }
+          }
+        }
+      },
+      "PreflightCheck": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "passed",
+          "code"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z0-9_]{2,63}$",
+            "minLength": 3,
+            "maxLength": 64
+          },
+          "passed": {
+            "type": "boolean"
+          },
+          "code": {
+            "type": "string",
+            "pattern": "^[A-Z][A-Z_]{2,63}$",
+            "minLength": 3,
+            "maxLength": 64
+          }
+        }
+      },
+      "PreflightObservation": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "jobRef",
+          "action",
+          "wouldSucceed",
+          "checks",
+          "observedAt"
+        ],
+        "description": "wouldSucceed=true requires at least one check and every check passed. Never a permission.",
+        "properties": {
+          "jobRef": {
+            "type": "string",
+            "pattern": "^(?=.{1,128}$)[A-Za-z0-9][A-Za-z0-9_:-]*(?:\\.[A-Za-z0-9_:-]+)*$",
+            "minLength": 1,
+            "maxLength": 128,
+            "description": "Opaque, non-secret reference to an already-approved job owned by the caller's account. Never a lease token or internal id."
+          },
+          "action": {
+            "type": "string",
+            "enum": [
+              "PAY",
+              "ACCEPT"
+            ]
+          },
+          "wouldSucceed": {
+            "type": "boolean"
+          },
+          "checks": {
+            "type": "array",
+            "maxItems": 32,
+            "items": {
+              "$ref": "#/components/schemas/PreflightCheck"
+            }
+          },
+          "observedAt": {
+            "type": "string",
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$",
+            "maxLength": 40
+          }
+        },
+        "if": {
+          "properties": {
+            "wouldSucceed": {
+              "const": true
+            }
+          }
+        },
+        "then": {
+          "properties": {
+            "checks": {
+              "minItems": 1,
+              "items": {
+                "properties": {
+                  "passed": {
+                    "const": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "ErrorEnvelope": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "error"
+        ],
+        "properties": {
+          "error": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "retryable"
+            ],
+            "properties": {
+              "code": {
+                "type": "string",
+                "enum": [
+                  "INVALID_REQUEST",
+                  "SERVICE_UNAUTHENTICATED",
+                  "SERVICE_FORBIDDEN",
+                  "CALLER_NOT_LINKED",
+                  "REFERENCE_NOT_ACCESSIBLE",
+                  "REQUEST_ID_CONFLICT",
+                  "STALE_STATE",
+                  "RECONCILIATION_REQUIRED",
+                  "BLOCKED_INTEGRATION",
+                  "BLOCKED_AUTHORITY",
+                  "BLOCKED_POLICY",
+                  "RATE_LIMITED",
+                  "INTERNAL_ERROR",
+                  "UNAVAILABLE"
+                ]
+              },
+              "retryable": {
+                "type": "boolean",
+                "description": "True only if repeating the identical request is proven to have no additional effect. Not derived from the HTTP status."
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
